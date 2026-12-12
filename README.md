@@ -5,6 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/l9rok/ai-slop-firewall?label=release)](https://github.com/l9rok/ai-slop-firewall/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Chromium%20%7C%20Firefox%20%7C%20Opera-blue.svg)](#установка)
+[![Поддержать проект](https://img.shields.io/badge/Поддержать-проект-ff5c35)](https://donatex.gg/donate/l9rok)
+
+> 💛 [Поддержать проект](https://donatex.gg/donate/l9rok) — если фильтр экономит тебе время.
 
 ![Демо-стенд AI-Slop Firewall](docs/screenshots/demo-feed.jpeg)
 
