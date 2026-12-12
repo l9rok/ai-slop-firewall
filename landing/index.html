@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall — адблок для AI-мусора</title>
+  <meta name="description" content="AI-Slop Firewall помечает AI-текст, картинки, видео и ботов в X, Reddit, YouTube и Google. Локально, с объяснениями и белым списком авторов.">
+  <link rel="icon" type="image/png" href="../src/assets/icons/icon32.png">
+  <link rel="stylesheet" href="landing.css">
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top">
+      <img src="../src/assets/icons/icon128.png" alt="" width="34" height="34">
+      <span>AI-Slop <b>Firewall</b></span>
+    </a>
+    <nav>
+      <a href="#problem">Проблема</a>
+      <a href="#how">Как работает</a>
+      <a href="#pricing">Тарифы</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-actions">
+      <a class="btn ghost" href="../src/demo/index.html" target="_blank" rel="noopener">Демо</a>
+      <a class="btn primary" href="#install" data-open-install>Установить MVP</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> MVP · локально · без облака</div>
+        <h1>Адблок для <span class="grad">AI-мусора</span></h1>
+        <p class="sub">
+          Помечает AI-текст, картинки, видео и ботов в лентах и поиске.
+          Показывает вероятность и причины. Не прячет человека по ошибке — оставляет контроль у вас.
+        </p>
+        <div class="hero-actions">
+          <a class="btn primary big" href="../src/demo/index.html" target="_blank" rel="noopener">Открыть демо-стенд</a>
+          <a class="btn ghost big" href="#how">Как это работает</a>
+        </div>
+        <div class="platforms">
+          <span>X / Twitter</span><span>Reddit</span><span>YouTube</span><span>Google</span>
+        </div>
+        <div class="hero-stats">
+          <div><b>3</b><span>класса: AI / человек / неизвестно</span></div>
+          <div><b>0</b><span>байт контента на сервер</span></div>
+          <div><b>61</b><span>стилометрический признак</span></div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="browser">
+          <div class="browser-bar">
+            <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+            <div class="url">x.com/home</div>
+          </div>
+          <div class="mock-feed">
+            <article class="mock-post ai">
+              <div class="mock-head">
+                <div class="mock-avatar ai">GG</div>
+                <div class="mock-who"><b>Growth Guru</b><span>@growthguru · 2 ч</span></div>
+                <div class="mock-badge ai"><i></i>AI 91%</div>
+              </div>
+              <p>In today's fast-paced world, it's important to note that AI is not just a tool — it's a mindset. Here are 5 ways to unlock your potential...</p>
+              <div class="mock-reasons"><span>AI-клише</span><span>ровный ритм</span><span>список</span></div>
+            </article>
+            <article class="mock-post human">
+              <div class="mock-head">
+                <div class="mock-avatar human">ДК</div>
+                <div class="mock-who"><b>Дима</b><span>@dima_codes · 4 ч</span></div>
+                <div class="mock-badge human"><i></i>Человек 88%</div>
+              </div>
+              <p>lol idk man, i tried that “AI workflow” thing last week and it broke on the first step 💀 spent 2 hours fixing some bullshit, then just did it by hand in 15 min.</p>
+              <div class="mock-reasons human"><span>сленг</span><span>личный опыт</span><span>неровный ритм</span></div>
+            </article>
+            <article class="mock-post unknown">
+              <div class="mock-head">
+                <div class="mock-avatar unknown">?</div>
+                <div class="mock-who"><b>Короткий комментарий</b><span>@user · 5 ч</span></div>
+                <div class="mock-badge unknown"><i></i>Неизвестно</div>
+              </div>
+              <p>Согласен.</p>
+              <div class="mock-reasons unknown"><span>мало текста</span><span>уверенность снижена</span></div>
+            </article>
+          </div>
+          <div class="floating-panel">
+            <div class="fp-head"><span class="logo-mini"></span><b>Почему AI 91%?</b><span class="fp-x">×</span></div>
+            <div class="fp-verdict"><span class="fp-dot"></span><div><b>Вероятно, AI-текст</b><small>X / Twitter · @growthguru</small></div></div>
+            <div class="fp-bar"><span></span></div>
+            <div class="fp-list">
+              <div><i class="up"></i>AI-клише: «it's important to note»</div>
+              <div><i class="up"></i>Ровная длина предложений</div>
+              <div><i class="up"></i>Слова-маркеры: unlock, leverage</div>
+              <div><i class="down"></i>Нет разговорных маркеров</div>
+            </div>
+            <div class="fp-foot">Всё локально · <span>Настройки</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="problem" class="section">
+      <div class="section-head">
+        <div class="kicker">Проблема</div>
+        <h2>Интернет стал выглядеть одинаково</h2>
+        <p>AI-контент дешёвый, быстрый и почти неотличимый. Платформы почти ничего не делают, а существующие фильтры работают только в поиске или вручную.</p>
+      </div>
+      <div class="grid three">
+        <article class="card problem-card">
+          <div class="icon">≋</div>
+          <h3>Ленты заполняются слопом</h3>
+          <p>Одинаковые советы, списки из 5 пунктов, «in today's fast-paced world» и бесконечные «it's important to note».</p>
+        </article>
+        <article class="card problem-card">
+          <div class="icon">◉</div>
+          <h3>Картинки без маркировки</h3>
+          <p>Midjourney, DALL·E и Stable Diffusion выдают изображения, которые выглядят как фото. C2PA/EXIF часто вырезаны платформой.</p>
+        </article>
+        <article class="card problem-card">
+          <div class="icon">⌁</div>
+          <h3>Боты имитируют людей</h3>
+          <p>Молодые аккаунты, дефолтные аватары, числовые ники и одинаковые ответы под каждым постом.</p>
+        </article>
+      </div>
+      <div class="compare">
+        <div class="compare-row"><span>Kagi AI Image Filter</span><b>только поиск</b></div>
+        <div class="compare-row"><span>uBlock-листы AI-сайтов</span><b>только домены</b></div>
+        <div class="compare-row"><span>Обещания Google</span><b>только выдача</b></div>
+        <div class="compare-row highlight"><span>AI-Slop Firewall</span><b>кросс-платформенно + объяснения</b></div>
+      </div>
+    </section>
+
+    <section id="how" class="section">
+      <div class="section-head">
+        <div class="kicker">Как работает</div>
+        <h2>Четыре шага. Всё в браузере.</h2>
+      </div>
+      <div class="steps">
+        <div class="step"><span class="num">01</span><h3>Сканирует видимый DOM</h3><p>Только то, что вы и так видите на странице. Без API, аккаунта и cookies.</p></div>
+        <div class="step"><span class="num">02</span><h3>Считает вероятность</h3><p>Гибрид: word/char TF-IDF, 41 стилометрический признак, правила для клише и сигналы аккаунта.</p></div>
+        <div class="step"><span class="num">03</span><h3>Показывает причины</h3><p>«AI 87%» — и список сигналов: клише, ритм, повторы, бот-признаки, метаданные картинок.</p></div>
+        <div class="step"><span class="num">04</span><h3>Оставляет контроль</h3><p>Метка, блюр, сворачивание или скрытие. Белый список авторов и обратная связь — локально.</p></div>
+      </div>
+      <div class="how-note card">
+        <div class="how-note-icon">◎</div>
+        <div>
+          <h3>Честно о точности</h3>
+          <p>Это вероятностный детектор, а не «детектор лжи». На смешанном тесте модель даёт ~76% accuracy и ~85% ROC-AUC. На внешнем наборе MAGE — ниже. Поэтому в UI есть «неизвестно», причины и белый список, а не чёрный ящик с приговором.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="demo-band">
+      <div>
+        <div class="kicker">Попробовать</div>
+        <h2>Демо без установки</h2>
+        <p>Имитация X, Reddit, YouTube и Google. Нажмите на метку — увидите, почему пост помечен. Переключите чувствительность и действие.</p>
+      </div>
+      <a class="btn primary big" href="../src/demo/index.html" target="_blank" rel="noopener">Открыть демо-стенд</a>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="kicker">Возможности</div>
+        <h2>Не просто «скрыть AI»</h2>
+      </div>
+      <div class="grid three features">
+        <article class="card"><div class="icon">◈</div><h3>Три класса</h3><p>AI / человек / неизвестно. Неизвестное не скрывается и не обвиняется.</p></article>
+        <article class="card"><div class="icon">↗</div><h3>Объяснимость</h3><p>Топ сигналов и вероятность. Пользователь видит, почему контент помечен.</p></article>
+        <article class="card"><div class="icon">⌕</div><h3>Глубокий разбор</h3><p>Профиль текста, 6 категорий, согласие моделей и самые AI/человеческие предложения.</p></article>
+        <article class="card"><div class="icon">☰</div><h3>Белый список</h3><p>Живые авторы, которым вы доверяете, не получают AI-метки.</p></article>
+        <article class="card"><div class="icon">⌁</div><h3>Боты и картинки</h3><p>Сигналы аккаунта, disclosure видео, подписи/URL/размеры изображений.</p></article>
+        <article class="card"><div class="icon">◐</div><h3>Локально</h3><p>Контент не покидает браузер. Модель встроена в расширение.</p></article>
+        <article class="card"><div class="icon">＋</div><h3>Opt-in краудсорсинг</h3><p>В MVP сеть не используется. Флаг готовит будущие общие списки без текста.</p></article>
+      </div>
+    </section>
+
+    <section id="pricing" class="section">
+      <div class="section-head">
+        <div class="kicker">Деньги</div>
+        <h2>Подписка, B2B и API</h2>
+        <p>Бесплатно — попробовать. Pro — для тех, кто читает ленты каждый день. Team — для медиа, школ и платформ.</p>
+      </div>
+      <div class="pricing">
+        <article class="price-card">
+          <h3>Free</h3>
+          <div class="price">$0</div>
+          <p class="price-sub">локальный MVP</p>
+          <ul><li>Метки AI / человек / неизвестно</li><li>2 сайта на выбор</li><li>Белый список до 5 авторов</li><li>Локальные настройки</li></ul>
+          <a class="btn ghost" href="../src/demo/index.html" target="_blank" rel="noopener">Попробовать</a>
+        </article>
+        <article class="price-card featured">
+          <div class="pill">Рекомендуем</div>
+          <h3>Pro</h3>
+          <div class="price">$4.99<span>/мес</span></div>
+          <p class="price-sub">для читателей и исследователей</p>
+          <ul><li>Все 4 платформы</li><li>Чувствительность и действия</li><li>Безлимитный белый список</li><li>Экспорт фидбека</li><li>Ранний доступ к общим спискам</li></ul>
+          <a class="btn primary" href="#install" data-open-install>Установить MVP</a>
+        </article>
+        <article class="price-card">
+          <h3>Team / API</h3>
+          <div class="price">$99<span>+</span></div>
+          <p class="price-sub">медиа, школы, платформы</p>
+          <ul><li>API для медиа и школ</li><li>Командные белые списки</li><li>Аудит и объяснимость</li><li>Приоритетная поддержка</li></ul>
+          <a class="btn ghost" href="mailto:hello@ai-slop.local?subject=AI-Slop%20Firewall%20API">Запросить доступ</a>
+        </article>
+      </div>
+      <p class="pricing-note">MVP-концепт: платежи и API — roadmap. Сейчас всё работает локально и бесплатно.</p>
+    </section>
+
+    <section class="section b2b">
+      <div class="b2b-copy">
+        <div class="kicker">B2B</div>
+        <h2>API для медиа и школ</h2>
+        <p>Проверяйте внешние тексты, изображения и аккаунты через один endpoint. Возвращаем вероятность, причины и рекомендованное действие — без хранения контента.</p>
+        <div class="code-card"><span>POST</span> /v1/check <b>{ text, images, author }</b><br><span>→</span> { score, label, reasons, model }</div>
+      </div>
+      <div class="b2b-list">
+        <div><b>Медиа</b><span>проверка пользовательских материалов и комментариев</span></div>
+        <div><b>Школы</b><span>объяснимость и локальность вместо «чёрного ящика»</span></div>
+        <div><b>Платформы</b><span>сигналы для модерации, не автоматические баны</span></div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="section-head"><div class="kicker">FAQ</div><h2>Коротко о главном</h2></div>
+      <div class="faq">
+        <details open><summary>Насколько точен детектор?</summary><p>На смешанном тесте — около 76% accuracy и 85% ROC-AUC. На внешнем наборе MAGE — около 65% accuracy. Это означает ложные срабатывания. Поэтому по умолчанию включается «только метка», есть класс «неизвестно», причины и белый список.</p></details>
+        <details><summary>Вы отправляете мой текст на сервер?</summary><p>Нет. В MVP всё считается в браузере. Настройки, статистика и фидбек хранятся локально. Opt-in очередь агрегатов не содержит текста и никуда не уходит.</p></details>
+        <details><summary>Где работает?</summary><p>X/Twitter, Reddit, YouTube и Google Search. Расширения для Chromium (Edge/Chrome) и Firefox. Telegram, VK и Instagram — в roadmap.</p></details>
+        <details><summary>Это заменит uBlock?</summary><p>Нет. uBlock блокирует домены и рекламу. AI-Slop Firewall оценивает отдельный пост/результат и объясняет оценку. Они дополняют друг друга.</p></details>
+        <details><summary>Почему картинки только по метаданным?</summary><p>DOM не всегда отдаёт C2PA/EXIF. В MVP используем подписи, URL, alt, размеры и контекст. Визуальный классификатор — следующий этап.</p></details>
+        <details><summary>Можно ли использовать это, чтобы обвинять авторов?</summary><p>Нет. Это вероятностная метка, а не доказательство. Продукт специально не скрывает по умолчанию и показывает причины, чтобы снизить вред от ложных срабатываний.</p></details>
+        <details><summary>Сколько стоит?</summary><p>Free — локальный MVP. Pro — $4.99/мес. Team/API — от $99/мес. В демо платежи не подключены.</p></details>
+      </div>
+    </section>
+
+    <section id="install" class="section install">
+      <div class="install-copy">
+        <div class="kicker">MVP</div>
+        <h2>Поставить локально</h2>
+        <p>Расширение уже собрано. Нужен Chromium-браузер (Edge подойдёт) или Firefox. Установка занимает минуту.</p>
+      </div>
+      <div class="install-grid">
+        <div class="card"><h3>Chromium / Edge</h3><ol><li>Откройте <code>edge://extensions</code> или <code>chrome://extensions</code>.</li><li>Включите «Режим разработчика».</li><li>«Загрузить распакованное» → папка <code>dist/chrome</code>.</li><li>Откройте X, Reddit, YouTube или Google.</li></ol></div>
+        <div class="card"><h3>Firefox</h3><ol><li>Откройте <code>about:debugging</code>.</li><li>«This Firefox» → «Load Temporary Add-on».</li><li>Выберите <code>dist/firefox/manifest.json</code>.</li><li>Откройте поддерживаемый сайт.</li></ol></div>
+      </div>
+      <div class="install-actions">
+        <a class="btn primary big" href="../src/demo/index.html" target="_blank" rel="noopener">Сначала демо</a>
+        <a class="btn ghost big" href="../README.md">README и метрики</a>
+      </div>
+    </section>
+
+    <section class="waitlist">
+      <div>
+        <div class="kicker">Ранний доступ</div>
+        <h2>Хочу Pro / API</h2>
+        <p>Оставьте email — это демо-форма, данные не уходят на сервер.</p>
+      </div>
+      <form id="waitlistForm">
+        <input id="email" type="email" required placeholder="you@example.com" autocomplete="email">
+        <button class="btn primary" type="submit">Записаться</button>
+        <span id="formNote" class="form-note"></span>
+      </form>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="brand"><img src="../src/assets/icons/icon48.png" alt="" width="28" height="28"><span>AI-Slop <b>Firewall</b></span></div>
+    <div class="footer-links">
+      <a href="../src/demo/index.html" target="_blank" rel="noopener">Демо</a>
+      <a href="../README.md">README</a>
+      <a href="../docs/METRICS.md">Метрики</a>
+      <a href="../docs/PRIVACY.md">Приватность</a>
+    </div>
+    <p>MVP-концепт, не production-сервис. Оценки вероятностные; не используйте их для обвинений авторов. © 2026</p>
+  </footer>
+
+  <div id="installModal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head"><h2>Установка MVP</h2><button id="closeModal" class="icon" type="button">×</button></div>
+      <p><b>Chromium / Edge:</b> <code>edge://extensions</code> → режим разработчика → «Загрузить распакованное» → <code>dist/chrome</code>.</p>
+      <p><b>Firefox:</b> <code>about:debugging</code> → This Firefox → Load Temporary Add-on → <code>dist/firefox/manifest.json</code>.</p>
+      <p class="hint">Если папки <code>dist</code> ещё нет, соберите её командой <code>python tools/build.py</code> в папке проекта.</p>
+      <p><a class="btn primary" href="../src/demo/index.html" target="_blank" rel="noopener">Открыть демо без установки</a></p>
+    </div>
+  </div>
+
+  <script src="landing.js"></script>
+</body>
+</html>

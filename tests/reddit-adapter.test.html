@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Reddit adapter tests</title></head>
+<body>
+  <div id="status">running</div>
+  <div id="fixtures"></div>
+
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/content/adapters.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const A = globalThis.AISlopAdapters;
+      const fixtures = document.getElementById("fixtures");
+      const results = [];
+
+      const comment = document.createElement("shreddit-comment");
+      comment.setAttribute("author", "test_user");
+      comment.setAttribute("created-timestamp", "2025-01-01T00:00:00Z");
+      comment.setAttribute("id", "t1_abc");
+      comment.setAttribute("permalink", "/r/test/comments/abc/x/t1_abc/");
+      const commentBody = document.createElement("div");
+      commentBody.setAttribute("slot", "comment");
+      commentBody.textContent = "This is a real test comment with enough words for the adapter to extract and analyze.";
+      comment.appendChild(commentBody);
+      fixtures.appendChild(comment);
+
+      const post = document.createElement("shreddit-post");
+      post.setAttribute("post-title", "Test post title");
+      post.setAttribute("author", "post_user");
+      post.setAttribute("created-timestamp", "2024-01-01T00:00:00Z");
+      post.setAttribute("id", "t3_xyz");
+      const postBody = document.createElement("div");
+      postBody.setAttribute("slot", "text-body");
+      postBody.textContent = "This is the post body. It should be appended to the title.";
+      post.appendChild(postBody);
+      fixtures.appendChild(post);
+
+      const c = A.extract("reddit", comment);
+      const p = A.extract("reddit", post);
+
+      function check(name, condition, detail) {
+        results.push(!!condition);
+        const row = document.createElement("div");
+        row.textContent = (condition ? "PASS" : "FAIL") + " — " + name + (detail ? " :: " + detail : "");
+        row.style.color = condition ? "#22c55e" : "#f87171";
+        fixtures.appendChild(row);
+      }
+
+      check("comment text", c && c.text.indexOf("real test comment") !== -1, c && c.text);
+      check("comment author", c && c.author === "u/test_user", c && c.author);
+      check("comment post age", c && c.authorMeta && c.authorMeta.postAgeDays > 0, c && c.authorMeta && c.authorMeta.postAgeDays);
+      check("comment id", c && c.id.indexOf("reddit-") === 0, c && c.id);
+      check("comment platform", c && c.platform === "Reddit", c && c.platform);
+
+      check("post text", p && p.text.indexOf("Test post title") !== -1 && p.text.indexOf("post body") !== -1, p && p.text);
+      check("post author", p && p.author === "u/post_user", p && p.author);
+      check("post age", p && p.authorMeta && p.authorMeta.postAgeDays > 0, p && p.authorMeta && p.authorMeta.postAgeDays);
+
+      const passed = results.filter(Boolean).length;
+      const status = document.getElementById("status");
+      status.textContent = "PASS " + passed + " / " + results.length;
+      status.style.color = passed === results.length ? "#22c55e" : "#f87171";
+      document.body.setAttribute("data-status", passed === results.length ? "PASS" : "FAIL");
+      document.body.setAttribute("data-passed", String(passed));
+      document.body.setAttribute("data-total", String(results.length));
+      document.title = (passed === results.length ? "PASS " : "FAIL ") + passed + "/" + results.length;
+    })();
+  </script>
+</body>
+</html>

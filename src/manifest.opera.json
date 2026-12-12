@@ -1,0 +1,91 @@
+{
+  "manifest_version": 3,
+  "name": "AI-Slop Firewall",
+  "short_name": "AI-Slop",
+  "version": "0.2.0",
+  "description": "Local AI-slop filter for X, Reddit, YouTube and Google. Labels AI text, images, videos and bots with reasons.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://www.reddit.com/*",
+    "https://reddit.com/*",
+    "https://old.reddit.com/*",
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://www.google.com/search*",
+    "https://www.google.ru/search*",
+    "https://www.google.co.uk/search*",
+    "https://www.google.de/search*",
+    "https://www.google.fr/search*",
+    "https://www.google.es/search*",
+    "https://www.google.it/search*",
+    "https://www.google.ca/search*",
+    "https://www.google.com.au/search*",
+    "https://www.google.com.br/search*",
+    "https://www.google.co.in/search*",
+    "https://www.google.co.jp/search*"
+  ],
+  "background": {
+    "service_worker": "background/background.js"
+  },
+  "action": {
+    "default_title": "AI-Slop Firewall",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://www.reddit.com/*",
+        "https://reddit.com/*",
+        "https://old.reddit.com/*",
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://www.google.com/search*",
+        "https://www.google.ru/search*",
+        "https://www.google.co.uk/search*",
+        "https://www.google.de/search*",
+        "https://www.google.fr/search*",
+        "https://www.google.es/search*",
+        "https://www.google.it/search*",
+        "https://www.google.ca/search*",
+        "https://www.google.com.au/search*",
+        "https://www.google.com.br/search*",
+        "https://www.google.co.in/search*",
+        "https://www.google.co.jp/search*"
+      ],
+      "js": [
+        "shared/lexicon.js",
+        "shared/model.js",
+        "shared/utils.js",
+        "shared/i18n.js",
+        "shared/features.js",
+        "shared/detector.js",
+        "shared/storage.js",
+        "shared/ui.js",
+        "content/adapters.js",
+        "content/content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>AI-Slop detector tests</title>
+  <style>
+    body { font: 13px/1.5 system-ui, sans-serif; background: #0b0f14; color: #e5e7eb; padding: 20px; }
+    h1 { font-size: 18px; }
+    table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+    th, td { border-bottom: 1px solid #24303d; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { color: #8b98a9; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+    .pass { color: #22c55e; font-weight: 700; }
+    .fail { color: #f87171; font-weight: 700; }
+    .muted { color: #8b98a9; }
+    code { background: #171f2a; padding: 1px 4px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>AI-Slop Firewall — detector tests</h1>
+  <p class="muted">Runs the exported model and rules in a real browser. Open in Edge/Chrome or run headless with <code>--dump-dom</code>.</p>
+  <div id="summary">Running…</div>
+  <table>
+    <thead><tr><th>Test</th><th>Expected</th><th>Got</th><th>Score</th><th>Result</th><th>Details</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    window.addEventListener("error", function (event) {
+      var summary = document.getElementById("summary");
+      if (summary) summary.textContent = "ERROR: " + event.message + " @ " + (event.filename || "") + ":" + event.lineno;
+      document.body.setAttribute("data-error", String(event.message || "unknown"));
+    }, true);
+  </script>
+  <script src="../src/shared/lexicon.js"></script>
+  <script src="../src/shared/model.js"></script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/features.js"></script>
+  <script src="../src/shared/detector.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      try {
+      const D = globalThis.AISlopDetector;
+      const U = globalThis.AISlopUtils;
+      const rows = document.getElementById("rows");
+      const results = [];
+
+      function analyze(text, settings) {
+        return D.analyze({ text: text, settings: Object.assign({ sensitivity: 60, detectBots: true, detectImages: true }, settings || {}) });
+      }
+
+      function add(name, expected, got, score, details) {
+        const pass = expected === got;
+        results.push(pass);
+        const tr = document.createElement("tr");
+        tr.innerHTML = "<td>" + name + "</td><td>" + expected + "</td><td>" + got + "</td><td>" +
+          (score == null ? "—" : (Math.round(score * 1000) / 10) + "%") + "</td><td class='" +
+          (pass ? "pass" : "fail") + "'>" + (pass ? "PASS" : "FAIL") + "</td><td class='muted'>" +
+          String(details || "").replace(/</g, "&lt;") + "</td>";
+        rows.appendChild(tr);
+      }
+
+      const enAi = analyze(
+        "In today's fast-paced world, it's important to note that artificial intelligence is not just a tool — it's a mindset. " +
+        "Moreover, a comprehensive approach helps you leverage cutting-edge solutions. First and foremost, delve into the landscape of AI. " +
+        "Furthermore, unlock your potential and foster innovation. In conclusion, the future belongs to those who embrace change."
+      );
+      add("EN: AI marketing paragraph", "ai", enAi.label, enAi.score, "reasons=" + enAi.reasons.length + " base=" + JSON.stringify(enAi.base));
+
+      const enHuman = analyze(
+        "lol idk man, i tried that AI workflow thing last week and it broke on the first step. " +
+        "spent like 2 hours fixing some bullshit, then just did it by hand in 15 min. classic. gonna stick to my messy notes tbh."
+      );
+      add("EN: human shitpost", "human", enHuman.label, enHuman.score, "reasons=" + enHuman.reasons.length + " base=" + JSON.stringify(enHuman.base));
+
+      const ruAi = analyze(
+        "В современном мире цифровые технологии играют ключевую роль. Важно отметить, что комплексный подход позволяет эффективно " +
+        "использовать широкий спектр возможностей. Более того, инновационный подход открывает новые горизонты. " +
+        "Таким образом, данный аспект является неотъемлемой частью развития."
+      );
+      add("RU: AI news paragraph", "ai", ruAi.label, ruAi.score, "reasons=" + ruAi.reasons.length + " base=" + JSON.stringify(ruAi.base));
+
+      const ruHuman = analyze(
+        "ну хз, я вчера попробовал эту их нейросеть. короче фигня какая-то, три раза переписывал, " +
+        "потом плюнул и сделал руками. такое ощущение, что она вообще не понимает, что я хочу. больше не буду."
+      );
+      add("RU: human casual post", "human", ruHuman.label, ruHuman.score, "reasons=" + ruHuman.reasons.length + " base=" + JSON.stringify(ruHuman.base));
+
+      const short = analyze("ок");
+      add("Very short text", "unknown", short.label, short.score, "wordCount=" + short.wordCount);
+
+      const empty = analyze("");
+      add("Empty text", "unknown", empty.label, empty.score, "wordCount=" + empty.wordCount);
+
+      const mixed = analyze("Согласен.");
+      add("Short Russian comment", "unknown", mixed.label, mixed.score, "wordCount=" + mixed.wordCount);
+
+      const bot = D.analyzeBot({
+        handle: "user847291635",
+        name: "AI Growth Bot",
+        bio: "automated AI bot | follow back",
+        ageDays: 5,
+        defaultAvatar: true,
+        hasAvatar: true,
+        postsInFeed: 9,
+        duplicateText: true
+      }, "Great point! Follow me for more AI tips.");
+      add("Bot signals", "bot", bot.label, bot.score, "reasons=" + bot.reasons.length);
+
+      const humanAuthor = D.analyzeBot({
+        handle: "dima_codes",
+        name: "Дима",
+        bio: "пишу код, пью кофе",
+        ageDays: 1200,
+        defaultAvatar: false,
+        hasAvatar: true,
+        verified: true,
+        postsInFeed: 1,
+        duplicateText: false
+      }, "lol, tried it, broke.");
+      add("Not a bot", "human", humanAuthor.label, humanAuthor.score, "reasons=" + humanAuthor.reasons.length);
+
+      const image = D.analyzeImage({ src: "https://cdn.midjourney.com/abc.png", alt: "AI generated art", width: 1024, height: 1024 }, "");
+      add("AI image by metadata", "ai", image.label, image.score, "reasons=" + image.reasons.length);
+
+      const plainImage = D.analyzeImage({ src: "https://example.com/photo.jpg", alt: "my cat", width: 640, height: 420 }, "");
+      add("Plain image unknown", "unknown", plainImage.label, plainImage.score, "reasons=" + plainImage.reasons.length);
+
+      const video = D.analyzeVideo({ disclosure: "Altered or synthetic content", title: "AI video" }, "");
+      add("AI video disclosure", "ai", video.label, video.score, "reasons=" + video.reasons.length);
+
+      const t0 = D.thresholds({ sensitivity: 0 });
+      const t100 = D.thresholds({ sensitivity: 100 });
+      add("Sensitivity 0 threshold", "0.8", String(Math.round(t0.ai * 100) / 100), null, "human=" + t0.human);
+      add("Sensitivity 100 threshold", "0.55", String(Math.round(t100.ai * 100) / 100), null, "human=" + t100.human);
+
+      const normalized = U.normalizeText("do n't   hello ,world");
+      add("Normalization", "don't hello,world", normalized, null, "raw=do n't   hello ,world");
+
+      const reasonsOk = enAi.reasons.length > 0 && ruAi.reasons.length > 0;
+      add("Explanations present", "true", String(reasonsOk), null, "EN=" + enAi.reasons.length + " RU=" + ruAi.reasons.length);
+
+      const deepOk = !!(enAi.deep && enAi.deep.categories && enAi.deep.categories.length === 6 && enAi.deep.profile && enAi.deep.profile.words > 0);
+      add("Deep profile and categories", "true", String(deepOk), null, enAi.deep ? JSON.stringify(enAi.deep.categories) : "missing");
+
+      const sentenceOk = !!(enAi.deep && enAi.deep.sentences && enAi.deep.sentences.length >= 1);
+      add("Sentence highlights", "true", String(sentenceOk), null, enAi.deep && enAi.deep.sentences ? enAi.deep.sentences.map(function (s) { return s.side + ":" + Math.round(s.score * 100); }).join(", ") : "missing");
+
+      const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];
+      const probsOk = probs.every(function (p) { return Number.isFinite(p) && p >= 0 && p <= 1; });
+      add("Base probabilities finite", "true", String(probsOk), null, JSON.stringify(enAi.base));
+
+      const rankingOk = enAi.score > enHuman.score + 0.12;
+      add("AI ranks above human", "true", String(rankingOk), null, "ai=" + enAi.score.toFixed(3) + " human=" + enHuman.score.toFixed(3));
+
+      const imageSize = D.analyzeImage({ src: "https://example.com/x.png", width: 1024, height: 1024 }, "");
+      add("Image size signal", "true", String(imageSize.score > 0), imageSize.score, "reasons=" + imageSize.reasons.length);
+
+      const passed = results.filter(Boolean).length;
+      const summary = document.getElementById("summary");
+      summary.textContent = "PASS " + passed + " / " + results.length;
+      summary.className = passed === results.length ? "pass" : "fail";
+      document.title = (passed === results.length ? "PASS " : "FAIL ") + passed + "/" + results.length;
+      document.body.setAttribute("data-status", passed === results.length ? "PASS" : "FAIL");
+      document.body.setAttribute("data-passed", String(passed));
+      document.body.setAttribute("data-total", String(results.length));
+      } catch (err) {
+        const summary = document.getElementById("summary");
+        summary.textContent = "ERROR: " + (err && err.stack ? err.stack : err);
+        summary.className = "fail";
+        document.body.setAttribute("data-error", String(err));
+        document.title = "ERROR";
+      }
+    })();
+  </script>
+</body>
+</html>

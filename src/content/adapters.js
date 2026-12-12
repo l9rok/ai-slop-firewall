@@ -1,0 +1,507 @@
+/* Site adapters. Selectors are best-effort and may need updates after a redesign. */
+(function () {
+  "use strict";
+
+  const NS = (globalThis.AISlopAdapters = globalThis.AISlopAdapters || {});
+  const U = globalThis.AISlopUtils;
+
+  const PLATFORMS = {
+    x: "X / Twitter",
+    reddit: "Reddit",
+    youtube: "YouTube",
+    google: "Google",
+    demo: "Demo"
+  };
+
+  function txt(el, selectors) {
+    if (!el) return "";
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    for (let i = 0; i < list.length; i++) {
+      const found = el.querySelector(list[i]);
+      if (found) {
+        const value = (found.innerText || found.textContent || "").trim();
+        if (value) return value;
+      }
+    }
+    return "";
+  }
+
+  function attr(el, name) {
+    return el && el.getAttribute ? el.getAttribute(name) || "" : "";
+  }
+
+  function firstMatch(el, selectors) {
+    if (!el) return null;
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    for (let i = 0; i < list.length; i++) {
+      const found = el.querySelector(list[i]);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function parseHandle(text) {
+    const match = String(text || "").match(/@([A-Za-z0-9_]{1,30})/);
+    return match ? match[1] : "";
+  }
+
+  function parseName(text, handle) {
+    const lines = String(text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.startsWith("@") && line !== "·" && !/^\d+[smhdwy]?$/.test(line) && line !== handle) return line;
+    }
+    return handle || "";
+  }
+
+  function imageInfo(img) {
+    if (!img) return null;
+    const src = img.currentSrc || img.src || "";
+    if (!src) return null;
+    let filename = "";
+    try {
+      filename = new URL(src, location.href).pathname.split("/").pop() || "";
+    } catch (_) {}
+    return {
+      element: img,
+      src: src,
+      alt: img.alt || "",
+      title: img.title || "",
+      filename: filename,
+      width: img.naturalWidth || img.width || 0,
+      height: img.naturalHeight || img.height || 0
+    };
+  }
+
+  function uniqueImages(images) {
+    const seen = new Set();
+    const out = [];
+    images.forEach(function (img) {
+      if (!img || !img.src) return;
+      const key = img.src;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(img);
+    });
+    return out.slice(0, 6);
+  }
+
+  function extractImages(el, selectors, filter) {
+    if (!el) return [];
+    const list = Array.isArray(selectors) ? selectors : [selectors];
+    const images = [];
+    list.forEach(function (selector) {
+      el.querySelectorAll(selector).forEach(function (img) {
+        if (filter && !filter(img)) return;
+        const info = imageInfo(img);
+        if (info) images.push(info);
+      });
+    });
+    return uniqueImages(images);
+  }
+
+  function videoInfo(el) {
+    if (!el) return null;
+    const video = el.querySelector("video");
+    if (!video) return null;
+    return {
+      title: txt(el, ["#video-title", "h3"]),
+      description: txt(el, ["#description", "#description-text"]),
+      disclosure: "",
+      channel: txt(el, ["#channel-name", "ytd-channel-name"])
+    };
+  }
+
+  function detectSite() {
+    const host = (location.hostname || "").replace(/^www\./, "").toLowerCase();
+    if (host === "x.com" || host === "twitter.com") return { key: "x", name: PLATFORMS.x };
+    if (host === "reddit.com" || host.endsWith(".reddit.com")) return { key: "reddit", name: PLATFORMS.reddit };
+    if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") return { key: "youtube", name: PLATFORMS.youtube };
+    if (/google\.[a-z.]+$/.test(host) || host === "google.com") {
+      if (location.pathname.indexOf("/search") === 0 || location.pathname.indexOf("/webhp") === 0) return { key: "google", name: PLATFORMS.google };
+    }
+    if (host === "localhost" || host === "127.0.0.1") return { key: "demo", name: PLATFORMS.demo };
+    if (location.protocol === "file:" && location.pathname.indexOf("/demo/") !== -1) return { key: "demo", name: PLATFORMS.demo };
+    if (location.protocol === "chrome-extension:" && location.pathname.indexOf("/demo/") !== -1) return { key: "demo", name: PLATFORMS.demo };
+    return null;
+  }
+
+  function dedupe(items) {
+    const out = [];
+    const seen = new Set();
+    items.forEach(function (el) {
+      if (!el || seen.has(el)) return;
+      if (!U.isVisible(el)) return;
+      seen.add(el);
+      out.push(el);
+    });
+    return out.slice(0, 80);
+  }
+
+  // -------------------------------------------------------------------------
+  // X / Twitter
+  // -------------------------------------------------------------------------
+
+  function xItems(root) {
+    const items = [];
+    root.querySelectorAll('article[data-testid="tweet"], div[data-testid="cellInnerDiv"] article').forEach(function (el) {
+      if (el.parentElement && el.parentElement.closest('article[data-testid="tweet"]')) return;
+      items.push(el);
+    });
+    return dedupe(items);
+  }
+
+  function xExtract(el) {
+    const textEl = el.querySelector('[data-testid="tweetText"]');
+    const text = textEl ? (textEl.innerText || textEl.textContent || "").trim() : "";
+    const userText = txt(el, ['[data-testid="User-Name"]']);
+    const handle = parseHandle(userText) || parseHandle(el.innerText);
+    const name = parseName(userText, handle);
+    const avatar = firstMatch(el, ['[data-testid="Tweet-User-Avatar"] img', 'img[src*="profile_images"]']);
+    const avatarSrc = avatar ? avatar.src || "" : "";
+    const images = extractImages(el, ['[data-testid="tweetPhoto"] img', 'img[src*="pbs.twimg.com/media"]']);
+    const imageText = images.map(function (img) { return img.alt || ""; }).join(" ");
+    const finalText = (text || imageText).trim();
+    const statusLink = firstMatch(el, ['a[href*="/status/"]']);
+    const statusMatch = statusLink ? String(statusLink.href || "").match(/status\/(\d+)/) : null;
+    const videoEl = el.querySelector("video");
+    const video = videoEl ? {
+      title: finalText.slice(0, 200),
+      description: "",
+      disclosure: "",
+      channel: name
+    } : null;
+    return {
+      platform: PLATFORMS.x,
+      id: statusMatch ? "x-" + statusMatch[1] : "x-" + U.hashText(finalText),
+      text: finalText,
+      author: handle ? "@" + handle : name,
+      authorName: name,
+      authorMeta: {
+        handle: handle,
+        name: name,
+        verified: !!el.querySelector('[data-testid="icon-verified"], svg[data-testid="icon-verified"]'),
+        defaultAvatar: /default_profile_images|default_profile/i.test(avatarSrc),
+        hasAvatar: !!avatarSrc
+      },
+      images: images,
+      video: video,
+      element: el
+    };
+  }
+
+  function xShouldSkip(el, data) {
+    if (!data.text || data.text.length < 2) return true;
+    if (U.isPromotedText(el.innerText)) return true;
+    if (/^(promoted|реклама)$/im.test((el.innerText || "").split("\n")[0] || "")) return true;
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Reddit
+  // -------------------------------------------------------------------------
+
+  function redditItems(root) {
+    const selectors = [
+      "shreddit-post",
+      "shreddit-comment",
+      'div[data-testid="post-container"]',
+      'div[data-testid="comment"]',
+      "div.thing"
+    ];
+    const items = [];
+    selectors.forEach(function (selector) {
+      root.querySelectorAll(selector).forEach(function (el) {
+        items.push(el);
+      });
+    });
+    return dedupe(items);
+  }
+
+  function redditExtract(el) {
+    const tag = (el.tagName || "").toLowerCase();
+    const isPost = tag === "shreddit-post" || attr(el, "data-testid") === "post-container" || el.classList.contains("thing");
+    const title = attr(el, "post-title") || txt(el, ["h1", "h2", '[slot="title"]']);
+    const body = txt(el, [
+      '[slot="text-body"]',
+      '[data-testid="post-content"]',
+      '[data-testid="post-rtjson-content"]',
+      '[slot="comment"]',
+      '[data-testid="comment"]'
+    ]);
+    let text = isPost ? (title + (body ? "\n" + body : "")).trim() : body;
+    if (!text) text = (el.innerText || "").trim();
+    if (text.length > 2500) text = text.slice(0, 2500);
+    const authorRaw = attr(el, "author") || txt(el, ['a[href*="/user/"]', '[data-testid="post_author_link"]']);
+    const author = authorRaw.replace(/^u\//, "").replace(/^@/, "");
+    const created = attr(el, "created-timestamp") || attr(el, "created");
+    // Reddit exposes post/comment age here, not the account's join date.
+    const postAgeDays = U.parseAgeDays(created);
+    const images = extractImages(el, ['img[src*="preview.redd.it"]', 'img[src*="i.redd.it"]', 'img[src*="external-preview.redd.it"]']);
+    const videoEl = el.querySelector("video, shreddit-player");
+    const video = videoEl ? {
+      title: title,
+      description: body,
+      disclosure: "",
+      channel: author
+    } : null;
+    const id = attr(el, "id") || attr(el, "permalink") || "reddit-" + U.hashText(text);
+    return {
+      platform: PLATFORMS.reddit,
+      id: "reddit-" + String(id).replace(/[^\w-]/g, "").slice(0, 80),
+      text: text,
+      author: author ? "u/" + author : "",
+      authorName: author,
+      authorMeta: {
+        handle: author,
+        name: author,
+        postAgeDays: postAgeDays,
+        verified: !!attr(el, "distinguished"),
+        defaultAvatar: false,
+        hasAvatar: false,
+        bio: ""
+      },
+      images: images,
+      video: video,
+      element: el
+    };
+  }
+
+  function redditShouldSkip(el, data) {
+    if (!data.text || data.text.length < 2) return true;
+    if (U.isPromotedText(el.innerText)) return true;
+    if (/\bpromoted\b|\bреклама\b/i.test((el.innerText || "").slice(0, 120))) return true;
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // YouTube
+  // -------------------------------------------------------------------------
+
+  function youtubeItems(root) {
+    const selectors = [
+      "ytd-rich-item-renderer",
+      "ytd-video-renderer",
+      "ytd-grid-video-renderer",
+      "ytd-compact-video-renderer",
+      "ytd-watch-metadata"
+    ];
+    // YouTube comments are intentionally not scanned: only the video itself
+    // and the publishing channel/account are evaluated.
+    const items = [];
+    selectors.forEach(function (selector) {
+      root.querySelectorAll(selector).forEach(function (el) {
+        items.push(el);
+      });
+    });
+    return dedupe(items);
+  }
+
+  function youtubeExtract(el) {
+    const tag = (el.tagName || "").toLowerCase();
+    const isComment = tag === "ytd-comment-thread-renderer" || tag === "ytd-comment-view-model" || !!el.querySelector("#content-text");
+    const isWatch = tag === "ytd-watch-metadata";
+    const title = isComment ? "" : txt(el, ["#video-title", "a#video-title", "h1 yt-formatted-string", "h1"]);
+    const description = isComment ? "" : txt(el, ["#description-text", "#description", "#description-inline-expander", ".metadata-snippet-text"]);
+    const commentText = isComment ? txt(el, ["#content-text", "yt-attributed-string#content-text"]) : "";
+    const author = isComment
+      ? txt(el, ["#author-text", "a#author-text", "#header-author a"])
+      : txt(el, ["#channel-name a", "#channel-name", "ytd-channel-name a"]);
+    const published = txt(el, ["#published-time-text", ".published-time-text", "#metadata-line"]);
+    // Published time is video/comment age; it is not the channel's join date.
+    const postAgeDays = U.parseAgeDays(published);
+    const text = (isComment ? commentText : [title, description, published].filter(Boolean).join("\n")).trim();
+    const disclosureText = (el.innerText || "").slice(0, 4000);
+    const images = extractImages(el, ["img"]);
+    const transcript = (function () {
+      const segments = document.querySelectorAll("ytd-transcript-segment-renderer");
+      if (!segments.length) return "";
+      return Array.from(segments).map(function (node) { return node.innerText || ""; }).join(" ").slice(0, 2500);
+    })();
+    const video = isComment ? null : {
+      title: title,
+      description: description,
+      disclosure: disclosureText,
+      channel: author,
+      transcript: transcript,
+      thumbnail: images[0] || null
+    };
+    const link = firstMatch(el, ['a[href*="/watch?v="]']);
+    const idMatch = link ? String(link.href || "").match(/[?&]v=([\w-]+)/) : null;
+    const id = idMatch ? "yt-" + idMatch[1] : isComment ? "ytc-" + U.hashText(text) : "yt-" + U.hashText(title + text);
+    return {
+      platform: PLATFORMS.youtube,
+      id: id,
+      text: text,
+      author: author,
+      authorName: author,
+      authorMeta: {
+        handle: author,
+        name: author,
+        postAgeDays: postAgeDays,
+        verified: !!el.querySelector("#channel-name #verified-badge, ytd-badge-supported-renderer"),
+        defaultAvatar: false,
+        hasAvatar: !!el.querySelector("#author-thumbnail img, #avatar img"),
+        bio: ""
+      },
+      images: images,
+      video: video,
+      element: el
+    };
+  }
+
+  function youtubeShouldSkip(el, data) {
+    if (!data.text || data.text.length < 2) return true;
+    if (/\bpromoted\b|\bsponsored\b|\bреклама\b/i.test((el.innerText || "").slice(0, 160))) return true;
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Google Search
+  // -------------------------------------------------------------------------
+
+  function googleItems(root) {
+    const items = [];
+    root.querySelectorAll("div.g, div.MjjYud, div[data-sokoban-container]").forEach(function (el) {
+      if (el.parentElement && el.parentElement.closest("div.g, div.MjjYud")) return;
+      if (!el.querySelector("h3")) return;
+      const text = (el.innerText || "").trim();
+      if (text.length < 80) return;
+      items.push(el);
+    });
+    return dedupe(items).slice(0, 20);
+  }
+
+  function googleExtract(el, index) {
+    const link = firstMatch(el, ["a[href^='http']", "a[href^='/url?q=']"]);
+    const href = link ? U.absoluteUrl(link.getAttribute("href") || "") : "";
+    let domain = "";
+    try {
+      const url = new URL(href);
+      if (url.searchParams.get("q")) domain = new URL(url.searchParams.get("q")).hostname;
+      else domain = url.hostname;
+    } catch (_) {}
+    const title = txt(el, ["h3"]);
+    const snippet = txt(el, [".VwiC3b", ".yXK7lf", "[data-sncf]", "div[style*='-webkit-line-clamp']"]);
+    let text = (el.innerText || "").trim();
+    if (snippet && text.indexOf(snippet) === -1) text = title + "\n" + snippet;
+    if (text.length > 2200) text = text.slice(0, 2200);
+    return {
+      platform: PLATFORMS.google,
+      id: "google-" + U.hashText(href + index + title),
+      text: text,
+      author: domain,
+      authorName: domain,
+      authorMeta: null,
+      images: [],
+      video: null,
+      element: el
+    };
+  }
+
+  function googleShouldSkip(el, data) {
+    if (!data.text || data.text.length < 40) return true;
+    if (/\b(реклама|sponsored|ad)\b/i.test((el.innerText || "").slice(0, 120))) return true;
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // Demo stand
+  // -------------------------------------------------------------------------
+
+  function demoItems(root) {
+    return dedupe(Array.from(root.querySelectorAll("[data-slop-post]")));
+  }
+
+  function demoExtract(el) {
+    const textEl = el.querySelector("[data-slop-text]");
+    const text = (attr(el, "data-slop-text") || (textEl ? textEl.innerText : "") || "").trim();
+    const images = Array.from(el.querySelectorAll("[data-slop-image]")).map(function (imgBox, i) {
+      const img = imgBox.tagName === "IMG" ? imgBox : imgBox.querySelector("img");
+      const src = img ? (img.currentSrc || img.src || "") : (attr(imgBox, "data-src") || "");
+      return {
+        element: img || imgBox,
+        src: src,
+        alt: attr(imgBox, "data-alt") || (img ? img.alt : "") || "",
+        title: attr(imgBox, "data-title") || "",
+        filename: attr(imgBox, "data-filename") || "",
+        width: Number(attr(imgBox, "data-width") || (img ? img.naturalWidth : 0) || 0),
+        height: Number(attr(imgBox, "data-height") || (img ? img.naturalHeight : 0) || 0),
+        aiHint: attr(imgBox, "data-ai") === "1",
+        sourceHint: attr(imgBox, "data-source") || ""
+      };
+    });
+    const videoEl = el.querySelector("[data-slop-video]");
+    const video = videoEl ? {
+      title: attr(videoEl, "data-title") || "",
+      description: attr(videoEl, "data-description") || "",
+      disclosure: attr(videoEl, "data-disclosure") || "",
+      channel: attr(videoEl, "data-channel") || "",
+      transcript: attr(videoEl, "data-transcript") || "",
+      thumbnail: images[0] || null,
+      aiHint: attr(videoEl, "data-ai") === "1"
+    } : null;
+    const author = attr(el, "data-slop-author") || "";
+    const handle = attr(el, "data-slop-handle") || author.replace(/^@|^u\//, "");
+    return {
+      platform: attr(el, "data-slop-platform") || PLATFORMS.demo,
+      id: attr(el, "data-slop-id") || "demo-" + U.hashText(text),
+      text: text,
+      author: author || handle,
+      authorName: author,
+      authorMeta: {
+        handle: handle,
+        name: author,
+        ageDays: attr(el, "data-slop-age-days") ? Number(attr(el, "data-slop-age-days")) : null,
+        verified: attr(el, "data-slop-verified") === "1",
+        defaultAvatar: attr(el, "data-slop-default-avatar") === "1",
+        hasAvatar: attr(el, "data-slop-has-avatar") !== "0",
+        postsInFeed: attr(el, "data-slop-posts") ? Number(attr(el, "data-slop-posts")) : 0,
+        duplicateText: attr(el, "data-slop-duplicate") === "1",
+        bio: attr(el, "data-slop-bio") || ""
+      },
+      images: images,
+      video: video,
+      element: el
+    };
+  }
+
+  function demoShouldSkip() {
+    return false;
+  }
+
+  NS.detectSite = detectSite;
+  NS.getPlatformName = function (site) { return PLATFORMS[site] || site; };
+  NS.hashText = U.hashText;
+
+  NS.getItems = function (site, root) {
+    if (site === "x") return xItems(root);
+    if (site === "reddit") return redditItems(root);
+    if (site === "youtube") return youtubeItems(root);
+    if (site === "google") return googleItems(root);
+    if (site === "demo") return demoItems(root);
+    return [];
+  };
+
+  NS.extract = function (site, el, index) {
+    if (site === "x") return xExtract(el);
+    if (site === "reddit") return redditExtract(el);
+    if (site === "youtube") return youtubeExtract(el);
+    if (site === "google") return googleExtract(el, index || 0);
+    if (site === "demo") return demoExtract(el);
+    return null;
+  };
+
+  NS.shouldSkip = function (site, el, data) {
+    if (site === "x") return xShouldSkip(el, data);
+    if (site === "reddit") return redditShouldSkip(el, data);
+    if (site === "youtube") return youtubeShouldSkip(el, data);
+    if (site === "google") return googleShouldSkip(el, data);
+    if (site === "demo") return demoShouldSkip(el, data);
+    return false;
+  };
+
+  NS.getBadgeAnchor = function (site, el) {
+    return el;
+  };
+})();

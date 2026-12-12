@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall — демо</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="../assets/icons/icon128.png" alt="" width="46" height="46">
+      <div>
+        <h1 data-i18n="demoTitle">AI-Slop Firewall</h1>
+        <p data-i18n="demoSubtitle">Интерактивный демо-стенд: имитация лент X, Reddit, YouTube и Google</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="installBtn" data-i18n="demoInstall">Как установить</button>
+      <a id="landingLink" href="../../landing/index.html" target="_blank" rel="noopener" data-i18n="demoLanding">Лендинг</a>
+      <div class="lang">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="notice">
+    <span data-i18n="demoNote">Это демо на локальных данных. Настоящее расширение сканирует живые страницы и работает офлайн.</span>
+    <span class="try" data-i18n="demoTry">Нажмите на метку, чтобы увидеть объяснение</span>
+  </div>
+
+  <section class="controls">
+    <div class="control grow">
+      <div class="control-head"><label for="sensitivity" data-i18n="demoSensitivity">Чувствительность</label><span id="sensValue" class="accent">60</span></div>
+      <input id="sensitivity" type="range" min="0" max="100" step="5" value="60">
+    </div>
+    <div class="control">
+      <label for="action" data-i18n="demoAction">Действие</label>
+      <select id="action">
+        <option value="label" data-i18n="popupActionLabel">Только метка</option>
+        <option value="blur" data-i18n="popupActionBlur">Метка + блюр</option>
+        <option value="collapse" data-i18n="popupActionCollapse">Сворачивать</option>
+        <option value="hide" data-i18n="popupActionHide">Скрывать</option>
+      </select>
+    </div>
+    <div class="control buttons">
+      <button id="showAll" data-i18n="demoAll">Показать всё</button>
+      <button id="hideAi" data-i18n="demoHideAi">Скрыть AI</button>
+      <button id="resetDemo" class="ghost" data-i18n="demoReset">Сбросить</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><b id="demoScanned">0</b><span data-i18n="demoScanned">Проверено</span></div>
+    <div class="stat ai"><b id="demoAi">0</b><span data-i18n="demoAi">AI</span></div>
+    <div class="stat human"><b id="demoHuman">0</b><span data-i18n="demoHuman">Люди</span></div>
+    <div class="stat"><b id="demoUnknown">0</b><span data-i18n="demoUnknown">Неизвестно</span></div>
+    <div class="stat bot"><b id="demoBots">0</b><span data-i18n="demoBots">Боты</span></div>
+    <div class="stat"><b id="demoImages">0</b><span data-i18n="popupImages">AI-картинок</span></div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="x" data-i18n="demoTabX">X / Twitter</button>
+    <button class="tab" data-tab="reddit" data-i18n="demoTabReddit">Reddit</button>
+    <button class="tab" data-tab="youtube" data-i18n="demoTabYoutube">YouTube</button>
+    <button class="tab" data-tab="google" data-i18n="demoTabGoogle">Google</button>
+  </nav>
+
+  <main class="feed">
+    <section class="site-panel active" data-site-panel="x">
+      <div class="feed-head"><span class="site-dot x"></span><h2>X / Twitter</h2><span class="feed-note" data-i18n="demoTry">Нажмите на метку, чтобы увидеть объяснение</span></div>
+      <div id="feed-x" class="cards"></div>
+    </section>
+    <section class="site-panel" data-site-panel="reddit">
+      <div class="feed-head"><span class="site-dot reddit"></span><h2>Reddit</h2><span class="feed-note" data-i18n="demoTry">Нажмите на метку, чтобы увидеть объяснение</span></div>
+      <div id="feed-reddit" class="cards"></div>
+    </section>
+    <section class="site-panel" data-site-panel="youtube">
+      <div class="feed-head"><span class="site-dot youtube"></span><h2>YouTube</h2><span class="feed-note" data-i18n="demoTry">Нажмите на метку, чтобы увидеть объяснение</span></div>
+      <div id="feed-youtube" class="cards"></div>
+    </section>
+    <section class="site-panel" data-site-panel="google">
+      <div class="feed-head"><span class="site-dot google"></span><h2>Google</h2><span class="feed-note" data-i18n="demoTry">Нажмите на метку, чтобы увидеть объяснение</span></div>
+      <div id="feed-google" class="cards"></div>
+    </section>
+  </main>
+
+  <footer class="demo-footer">
+    <span data-i18n="demoFooter">Все оценки вероятностные. Демо не отправляет данные.</span>
+    <span>AI-Slop Firewall · MVP 0.2.0</span>
+  </footer>
+
+  <div id="installModal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 data-i18n="demoInstallTitle">Как установить расширение</h2>
+        <button id="closeInstall" class="icon" data-i18n="close">Закрыть</button>
+      </div>
+      <p data-i18n="demoInstallChromium"></p>
+      <p data-i18n="demoInstallFirefox"></p>
+      <p class="hint" data-i18n="demoInstallNote"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <script src="../shared/lexicon.js"></script>
+  <script src="../shared/model.js"></script>
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/features.js"></script>
+  <script src="../shared/detector.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="../shared/ui.js"></script>
+  <script src="../content/adapters.js"></script>
+  <script src="data.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>

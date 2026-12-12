@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Content script integration</title>
+  <style>
+    body { font: 13px system-ui, sans-serif; background: #0b0f14; color: #e5e7eb; padding: 20px; }
+    .post { position: relative; border: 1px solid #24303d; border-radius: 10px; padding: 14px; margin: 12px 0; background: #111821; max-width: 700px; }
+    .post h2 { font-size: 13px; margin: 0 0 6px; }
+    .post p { margin: 0; color: #cbd5e1; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div id="status">running</div>
+
+  <article class="post" data-slop-post="1" data-slop-id="it-ai" data-slop-site="x" data-slop-platform="X / Twitter"
+    data-slop-author="@ai_test" data-slop-handle="ai_test" data-slop-age-days="500"
+    data-slop-verified="0" data-slop-default-avatar="0" data-slop-posts="1" data-slop-duplicate="0" data-slop-bio="">
+    <h2>AI test post</h2>
+    <p data-slop-text="1">In today's fast-paced world, it's important to note that AI is a comprehensive game-changer. Moreover, it's crucial to leverage cutting-edge solutions and delve into the landscape of innovation. In conclusion, unlock your potential and foster a culture of seamless productivity.</p>
+  </article>
+
+  <article class="post" data-slop-post="1" data-slop-id="it-human" data-slop-site="x" data-slop-platform="X / Twitter"
+    data-slop-author="@human_test" data-slop-handle="human_test" data-slop-age-days="1000"
+    data-slop-verified="0" data-slop-default-avatar="0" data-slop-posts="1" data-slop-duplicate="0" data-slop-bio="">
+    <h2>Human test post</h2>
+    <p data-slop-text="1">lol idk man, i tried that AI workflow thing last week and it broke on the first step. spent like 2 hours fixing some bullshit, then just did it by hand in 15 min. gonna stick to my messy notes tbh.</p>
+  </article>
+
+  <article class="post" data-slop-post="1" data-slop-id="it-peer" data-slop-site="x" data-slop-platform="X / Twitter"
+    data-slop-author="@peer_test" data-slop-handle="peer_test" data-slop-age-days="500"
+    data-slop-verified="0" data-slop-default-avatar="0" data-slop-posts="1" data-slop-duplicate="0" data-slop-bio="">
+    <h2>Peer label test post</h2>
+    <p data-slop-text="1">Согласен.</p>
+  </article>
+
+  <script>
+    window.addEventListener("error", function (event) {
+      document.body.setAttribute("data-integration-error", String(event.message || "error"));
+    });
+    const SETTINGS = {
+      enabled: true,
+      language: "ru",
+      sites: { x: true, reddit: true, youtube: true, google: true, demo: true },
+      sensitivity: 60,
+      action: "label",
+      showConfidence: true,
+      animations: true,
+      detectBots: true,
+      detectImages: true,
+      optInSignals: false,
+      onboardingDone: true,
+      whitelist: []
+    };
+    const noop = function () {};
+    window.chrome = {
+      storage: {
+        local: {
+          get: function (keys, cb) {
+            const peerText = "Согласен.";
+            const peerHash = globalThis.AISlopUtils ? globalThis.AISlopUtils.hashText(peerText) : "";
+            const peerLabels = peerHash ? { ["demo:" + peerHash]: { label: "ai", peerName: "Test Peer", ts: Date.now() } } : {};
+            if (cb) cb({
+              settings: SETTINGS,
+              stats: { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, images: 0, bySite: {} },
+              authorHistory: {},
+              peerLabels: peerLabels,
+              peerSettings: { autoApply: true, shareFeedback: true }
+            });
+          },
+          set: function (values, cb) { if (cb) cb(); },
+          remove: function (keys, cb) { if (cb) cb(); }
+        },
+        onChanged: { addListener: noop }
+      },
+      runtime: {
+        sendMessage: function (message, cb) { if (cb) cb({ ok: true }); },
+        openOptionsPage: noop,
+        getURL: function (p) { return p; }
+      },
+      tabs: { create: noop, query: function (q, cb) { if (cb) cb([]); } }
+    };
+  </script>
+
+  <script src="../src/shared/lexicon.js"></script>
+  <script src="../src/shared/model.js"></script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/i18n.js"></script>
+  <script src="../src/shared/features.js"></script>
+  <script src="../src/shared/detector.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/shared/ui.js"></script>
+  <script src="../src/content/adapters.js"></script>
+  <script src="../src/content/content.js"></script>
+
+  <script>
+    let tries = 0;
+    const timer = setInterval(function () {
+      tries++;
+      const ai = document.querySelector('[data-slop-id="it-ai"]');
+      const human = document.querySelector('[data-slop-id="it-human"]');
+      const peer = document.querySelector('[data-slop-id="it-peer"]');
+      const aiLabel = ai && ai.getAttribute("data-aislop-label");
+      const humanLabel = human && human.getAttribute("data-aislop-label");
+      const peerLabel = peer && peer.getAttribute("data-aislop-label");
+      const peerFlag = peer && peer.getAttribute("data-aislop-peer") === "1";
+      const badges = document.querySelectorAll(".aislop-badge-host").length;
+      if ((aiLabel && humanLabel && peerLabel) || tries > 80) {
+        clearInterval(timer);
+        const pass = aiLabel === "ai" && humanLabel === "human" && peerLabel === "ai" && peerFlag && badges === 3;
+        document.body.setAttribute("data-integration", pass ? "PASS" : "FAIL");
+        document.body.setAttribute("data-integration-ai", String(aiLabel));
+        document.body.setAttribute("data-integration-human", String(humanLabel));
+        document.body.setAttribute("data-integration-peer", String(peerLabel));
+        document.body.setAttribute("data-integration-peer-flag", String(peerFlag));
+        document.body.setAttribute("data-integration-badges", String(badges));
+        document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " peer=" + peerLabel + " flag=" + peerFlag + " badges=" + badges;
+      }
+    }, 100);
+  </script>
+</body>
+</html>

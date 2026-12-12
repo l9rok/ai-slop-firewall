@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall — настройки</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <img src="../assets/icons/icon128.png" alt="" width="52" height="52">
+        <div>
+          <h1 data-i18n="optionsTitle">Настройки AI-Slop Firewall</h1>
+          <p data-i18n="optionsSubtitle">Локальный фильтр AI-контента для лент и поиска</p>
+        </div>
+      </div>
+      <div class="lang-switch">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="general" data-i18n="tabGeneral">Общие</button>
+      <button class="tab" data-tab="sites" data-i18n="tabSites">Сайты</button>
+      <button class="tab" data-tab="whitelist" data-i18n="tabWhitelist">Белый список</button>
+      <button class="tab" data-tab="feedback" data-i18n="tabFeedback">Фидбек</button>
+      <button class="tab" data-tab="privacy" data-i18n="tabPrivacy">Приватность</button>
+      <button class="tab" data-tab="about" data-i18n="tabAbout">О проекте</button>
+    </nav>
+
+    <main>
+      <section class="section active" data-panel="general">
+        <div class="card">
+          <div class="field">
+            <label data-i18n="generalLanguage">Язык интерфейса</label>
+            <select id="language">
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="sensitivity" data-i18n="generalSensitivity">Чувствительность</label><span id="sensValue" class="accent">60</span></div>
+            <input id="sensitivity" type="range" min="0" max="100" step="5" value="60">
+            <p class="hint" data-i18n="generalSensitivityHint">Мягко — меньше ложных срабатываний. Агрессивно — больше скрытого.</p>
+          </div>
+          <div class="field">
+            <label for="action" data-i18n="generalAction">Действие по умолчанию</label>
+            <select id="action">
+              <option value="label" data-i18n="popupActionLabel">Только метка</option>
+              <option value="blur" data-i18n="popupActionBlur">Метка + блюр</option>
+              <option value="collapse" data-i18n="popupActionCollapse">Сворачивать</option>
+              <option value="hide" data-i18n="popupActionHide">Скрывать</option>
+            </select>
+            <p class="hint" data-i18n="generalActionHint">«Только метка» не скрывает контент.</p>
+          </div>
+          <div class="switches">
+            <label class="check"><input id="showConfidence" type="checkbox"><span data-i18n="generalShowConfidence">Показывать вероятность</span></label>
+            <label class="check"><input id="showReasons" type="checkbox"><span data-i18n="popupShowReasons">Аргументация</span></label>
+            <label class="check"><input id="showDeep" type="checkbox"><span data-i18n="popupShowDeep">Глубокий разбор</span></label>
+            <label class="check"><input id="animations" type="checkbox"><span data-i18n="generalAnimations">Анимации</span></label>
+            <label class="check"><input id="detectBots" type="checkbox"><span data-i18n="popupBotsToggle">Определять ботов</span></label>
+            <label class="check"><input id="detectImages" type="checkbox"><span data-i18n="popupImagesToggle">Проверять картинки</span></label>
+            <label class="check"><input id="enabled" type="checkbox"><span data-i18n="popupEnabled">Фильтр включён</span></label>
+          </div>
+          <div class="actions">
+            <button id="saveGeneral" class="primary" data-i18n="generalSave">Сохранить настройки</button>
+            <span id="saveStatus" class="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-panel="sites">
+        <div class="card">
+          <h2 data-i18n="sitesTitle">Где работает фильтр</h2>
+          <p class="hint" data-i18n="sitesHint">Выключите сайт, если не хотите, чтобы расширение сканировало его ленту.</p>
+          <div id="siteList" class="site-list"></div>
+        </div>
+      </section>
+
+      <section class="section" data-panel="whitelist">
+        <div class="card">
+          <h2 data-i18n="whitelistTitle">Белый список авторов</h2>
+          <p class="hint" data-i18n="whitelistHint">Авторы из списка не получают AI-метки.</p>
+          <div class="inline-form">
+            <input id="whitelistInput" type="text" data-i18n-placeholder="whitelistPlaceholder" placeholder="@handle или имя автора">
+            <button id="addWhitelist" class="primary" data-i18n="add">Добавить</button>
+          </div>
+          <div id="whitelistList" class="list"></div>
+          <div class="actions">
+            <button id="exportWhitelist" data-i18n="export">Экспорт</button>
+            <button id="importWhitelist" data-i18n="import">Импорт</button>
+            <input id="importFile" type="file" accept="application/json" hidden>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-panel="feedback">
+        <div class="card">
+          <h2 data-i18n="feedbackTitle">Локальный фидбек</h2>
+          <p class="hint" data-i18n="feedbackHint">Кнопки «Это человек / Это AI» сохраняются только в вашем браузере.</p>
+          <div id="feedbackList" class="list"></div>
+          <div class="actions">
+            <button id="exportFeedback" data-i18n="export">Экспорт</button>
+            <button id="clearFeedback" class="danger" data-i18n="feedbackClear">Очистить фидбек</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-panel="privacy">
+        <div class="card">
+          <h2 data-i18n="privacyTitle">Приватность по умолчанию</h2>
+          <p class="lead" data-i18n="privacyLead">Контент страниц не покидает браузер.</p>
+          <ul class="bullets">
+            <li data-i18n="privacyPoint1">Не отправляем текст, изображения и историю на сервер.</li>
+            <li data-i18n="privacyPoint2">Не используем аккаунт и cookies платформ.</li>
+            <li data-i18n="privacyPoint3">Читаем только видимый DOM страницы.</li>
+            <li data-i18n="privacyPoint4">Настройки, статистика и фидбек лежат в chrome.storage.local.</li>
+          </ul>
+          <div class="field">
+            <label class="check"><input id="optInSignals" type="checkbox"><span data-i18n="privacyOptIn">Анонимный opt-in для будущих краудсорс-списков</span></label>
+            <p class="hint" data-i18n="privacyOptInHint">В MVP сеть не используется.</p>
+            <p id="optInStatus" class="hint accent"></p>
+          </div>
+          <div class="actions">
+            <button id="exportAll" data-i18n="privacyExport">Экспортировать мои данные</button>
+            <button id="clearAll" class="danger" data-i18n="privacyClear">Удалить все локальные данные</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" data-panel="about">
+        <div class="card">
+          <h2 data-i18n="aboutTitle">Как это работает</h2>
+          <p data-i18n="aboutText"></p>
+          <p class="hint" data-i18n="aboutLimits"></p>
+          <h3 data-i18n="aboutInstall">Установка</h3>
+          <p data-i18n="aboutInstallText"></p>
+          <div class="actions">
+            <button id="openDemo" class="primary" data-i18n="aboutDemo">Демо-стенд</button>
+            <button id="openPeer" data-i18n="popupPeer">P2P-синхронизация</button>
+          </div>
+          <p class="version"><span data-i18n="version">Версия</span>: <b>0.2.0</b> · MVP</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>syntax</title></head>
+<body>
+<div id="status">running</div>
+<script>
+  window.addEventListener("error", function (event) {
+    document.body.setAttribute("data-error", String(event.message || "error"));
+    document.getElementById("status").textContent = "ERROR: " + event.message;
+  });
+  window.AISlopAdapters = { detectSite: function () { return null; } };
+  const noop = function () {};
+  window.chrome = {
+    runtime: {
+      onInstalled: { addListener: noop },
+      onMessage: { addListener: noop },
+      openOptionsPage: noop,
+      getURL: function (p) { return p; }
+    },
+    storage: {
+      local: {
+        get: function (keys, cb) { if (cb) cb({}); },
+        set: function (values, cb) { if (cb) cb(); },
+        remove: function (keys, cb) { if (cb) cb(); }
+      },
+      onChanged: { addListener: noop }
+    },
+    tabs: {
+      onUpdated: { addListener: noop },
+      onRemoved: { addListener: noop },
+      create: noop,
+      query: function (q, cb) { if (cb) cb([]); }
+    },
+    action: {
+      setBadgeText: noop,
+      setBadgeBackgroundColor: noop,
+      setTitle: noop
+    }
+  };
+</script>
+<script src="../src/content/content.js"></script>
+<script src="../src/background/background.js"></script>
+<script>
+  document.getElementById("status").textContent = "loaded";
+  document.body.setAttribute("data-status", "loaded");
+</script>
+</body></html>

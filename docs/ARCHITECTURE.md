@@ -1,0 +1,199 @@
+# Архитектура AI-Slop Firewall
+
+## Общая схема
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│ Content script (isolated world)                             │
+│                                                            │
+│  site adapter ──► extract text/images/video/author         │
+│       │                                                    │
+│       ▼                                                    │
+│  normalize ──► detector                                    │
+│                 ├─ word TF-IDF + logistic                  │
+│                 ├─ char TF-IDF + logistic                  │
+│                 ├─ stylometry + logistic                   │
+│                 ├─ meta-logistic ensemble                  │
+│                 ├─ rule layer (cliché / human markers)     │
+│                 ├─ bot signals                             │
+│                 └─ image/video metadata                    │
+│       │                                                    │
+│       ▼                                                    │
+│  Shadow DOM badge + explainer panel                        │
+│       │                                                    │
+│       ├─ local stats ──► background ──► tab badge          │
+│       └─ local feedback / whitelist                        │
+└────────────────────────────────────────────────────────────┘
+```
+
+Всё работает офлайн. `src/shared/model.js` — обычный JS-файл с коэффициентами, без `fetch`, WASM и remote code.
+
+## Компоненты
+
+### `src/shared/`
+
+| Файл | Роль |
+|---|---|
+| `lexicon.js` | автогенерируемые списки AI-клише, human-маркеров, стоп-слов, ключевых слов |
+| `model.js` | экспорт обученной модели: vocabulary, idf, coef, scaler, meta |
+| `features.js` | 61 стилометрический признак; порт Python-функции |
+| `detector.js` | инференс, пороги, rule-layer, боты, картинки, видео, объяснения |
+| `ui.js` | Shadow DOM метка и панель, действия blur/collapse/hide |
+| `storage.js` | `chrome.storage.local` + fallback на `localStorage` для демо |
+| `i18n.js` | RU/EN строки |
+| `utils.js` | нормализация текста, hash, определение языка, возраст аккаунта, download |
+
+### `src/content/`
+
+- `adapters.js` — пять адаптеров: x, reddit, youtube, google, demo. Возвращают унифицированный объект `{text, author, authorMeta, images, video, id, element}`. Reddit-адаптер обрабатывает и `shreddit-post`, и `shreddit-comment`: комментарии сканируются как отдельные элементы с теми же метками и панелью.
+- `content.js` — поиск элементов, очередь, кэш по hash текста, whitelist, статистика, обработка SPA-навигации и изменения настроек.
+
+### P2P-метки
+
+- `shared/crypto.js` — ECDSA P-256 identity, подпись/проверка, peer code и bundle code.
+- `peer/peer.html` — профиль, доверенные пиры, экспорт/импорт подписанных меток, настройки.
+- Хранилище: `peerIdentity`, `peerTrusted`, `peerLabels`, `peerOutbox`, `peerSettings`.
+- Content script читает `peerLabels`; при совпадении `site:hash` показывает чип `P2P` и блок «Доверенный пир». Если локальный класс `unknown`, применяет метку пира; при конфликте сохраняет локальную оценку и показывает расхождение.
+- Сервера нет: обмен bundle/кодом вручную. Live WebRTC требует signaling/STUN, поэтому в roadmap.
+
+### История аккаунта
+
+- `authorHistory` хранит локально `seen`, `ai`, `human`, `firstSeen`, `lastSeen` по ключу `site:author`.
+- `buildAccount` считает trust из возраста (если он реально виден), verified, постов в ленте, дублей, bio, аватара, подписчиков и локального фидбека.
+- Reddit/YouTube `created-timestamp`/published time — это возраст поста/видео, а не аккаунта; адаптеры кладут его в `postAgeDays` и не используют как `ageDays`.
+
+### Видео
+
+- `analyzeVideo` объединяет disclosure, title/description, канал, транскрипт (если открыт) и превью.
+- Текст видео прогоняется через ту же текстовую модель; превью — через `analyzeImage`.
+- Покадровый и аудио-анализ не выполняются (CORS/стоимость/размер модели); UI честно указывает это.
+- На YouTube адаптер возвращает только видео и watch-метаданные; `ytd-comment-*` исключены из `youtubeItems`, поэтому комментарии не сканируются.
+
+### `src/background/`
+
+Service worker (Chrome) / background page (Firefox):
+
+- дефолты при установке;
+- открытие онбординга;
+- агрегация статистики с дедупликацией;
+- бейдж с числом AI на вкладке;
+- роутер сообщений для настроек/фидбека/whitelist.
+
+### `src/popup`, `src/options`, `src/onboarding`
+
+Обычные extension pages без inline-скриптов. Используют общий `storage.js` и `i18n.js`.
+
+### `src/demo`
+
+Статическая страница, которая загружает те же shared-модули и `content/adapters.js`. Демо не требует расширения:
+
+- данные в `demo/data.js`;
+- карточки рендерятся в DOM как `[data-slop-post]`;
+- `demo.js` использует тот же адаптер `demo`, тот же детектор и тот же UI.
+
+### `landing`
+
+Отдельный маркетинговый лендинг. Не входит в extension-пакет. Ссылается на демо и README.
+
+## Модель
+
+### Признаки
+
+- **Word TF-IDF**: 1–2 граммы, до 8 000 признаков, sublinear TF, L2.
+- **Char TF-IDF**: 3–4 грамма, до 6 000 признаков, sublinear TF, L2. Работает для RU и EN.
+- **Stylometry**: 61 число:
+  - длина текста/слов/предложений;
+  - средняя длина и вариативность предложений (burstiness);
+  - TTR, hapax, повторы, энтропия, trigram diversity, content-word repetition;
+  - пунктуация, эмодзи, хэштеги, ссылки, списки, markdown, скобки;
+  - first/second person, contractions, stopwords, hedging, fillers, typos;
+  - плотность AI-клише и human-маркеров;
+  - заглавные буквы, вопросы/восклицания, bigram diversity;
+  - читаемость, среднее число слогов, длина абзацев и списков.
+- **Deep analysis**: профиль текста, 6 эвристических категорий (лексика, ритм, голос, повторы, формат, модель), согласие word/char/style и самые AI/человеческие предложения.
+
+### Ансамбль
+
+Три логистические регрессии дают вероятности `p_word`, `p_char`, `p_style`. Мета-логистическая регрессия (обучена на validation) combine их в `p_meta`. Порог:
+
+```text
+ai_threshold    = 0.80 - 0.25 * sensitivity   // 0.80..0.55
+human_threshold = 1 - ai_threshold
+```
+
+Дефолт `sensitivity = 60` → `0.65 / 0.35`.
+
+### Rule layer
+
+После модели, в « uncertain middle band»:
+
+- 3+ AI-фразы или 2 фразы + 3 слова → поднять до 0.68;
+- явные human-маркеры → опустить до 0.32;
+- при score < 0.42, но 6+ cliché-сигналов и ≤2 human-маркеров → 0.68.
+
+Правила только смягчают/усиливают пограничные решения, не переопределяют уверенные. Все сработавшие сигналы показываются в панели.
+
+### Боты
+
+Сигналы: `bot|gpt|auto` в имени/bio, длинный числовой хвост, дефолтный аватар, возраст <30/90 дней, много постов за сессию, дубли текста, followers/following, verified. Скор 0..1; `bot` при ≥0.6, `suspicious` при ≥0.4.
+
+### Картинки
+
+Ключевые слова в `src/alt/title/filename`, известные домены, типичные размеры генераторов, disclosure в контексте. C2PA/EXIF из DOM обычно недоступны — это явно написано в панели. Визуальный классификатор — roadmap.
+
+### Видео
+
+Disclosure («Altered or synthetic content»), title/description, канал, demo-флаг. Покадрового анализа нет.
+
+## Действия
+
+| Action | Поведение |
+|---|---|
+| `label` | только метка (дефолт) |
+| `blur` | blur на дочерних элементах поста, метка остаётся |
+| `collapse` | max-height 3.4em на контенте, метка/панель остаются |
+| `hide` | контент скрыт, показывается placeholder с кнопкой «Показать» |
+
+Действия применяются только к `ai`/`bot`, не к `human`/`unknown`.
+
+## Хранение
+
+`chrome.storage.local`:
+
+- `settings` — настройки и whitelist;
+- `stats` — агрегаты;
+- `feedback` — до 1000 локальных отметок;
+- `signals` — opt-in очередь до 200 записей без текста.
+
+В демо — `localStorage` с префиксом `aislop_demo_`.
+
+## Производительность
+
+- Текст обрезается до 2500 символов.
+- Кэш результатов по `hash(text) + image srcs + settings`.
+- Очередь по 6 элементов, `setTimeout` между батчами.
+- MutationObserver + scroll throttle + периодический rescan для виртуализированных лент.
+- Модель ~390 КБ; инференс — доли миллисекунды на пост на современном CPU.
+
+## Безопасность
+
+- Нет `eval`, remote code, inline scripts в extension pages.
+- Shadow DOM изолирует стили метки от страницы.
+- Текст экранируется перед вставкой в HTML.
+- Content script не имеет доступа к cookies/паролям.
+- Host permissions ограничены поддерживаемыми сайтами.
+
+## Кросс-браузерность
+
+- Chrome/Edge: MV3, `background.service_worker`.
+- Firefox: MV3, `background.scripts`, `browser_specific_settings.gecko.id`.
+- Общий код и content scripts; отличаются только манифесты.
+- Firefox-пакет собран, но вживую не протестирован.
+
+## Точки расширения
+
+1. Новый сайт: добавить адаптер в `content/adapters.js` + match в манифестах.
+2. Новый признак: добавить в `features.js` и `train_model.py`, переобучить, проверить parity.
+3. Визуальная модель: отдельный `image-detector.js` + ONNX Runtime Web, локальные веса.
+4. API: обернуть `detector.js` в Node/Python-сервис; контракт `POST /v1/check`.
+5. Краудсорсинг: заменить локальную `signals` очередь на подписанные списки с явным opt-in.

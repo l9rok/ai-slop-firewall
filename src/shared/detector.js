@@ -1,0 +1,772 @@
+/* Local hybrid detector: word TF-IDF + char TF-IDF + stylometry + rules. */
+(function () {
+  "use strict";
+
+  const NS = (globalThis.AISlopDetector = globalThis.AISlopDetector || {});
+  const U = globalThis.AISlopUtils;
+  const F = globalThis.AISlopFeatures;
+  const L = globalThis.AISlopLexicon;
+  const MODEL = globalThis.AISlopModel;
+
+  const WORD_TOKEN_RE = /[\p{L}\p{N}_]{2,}/gu;
+  const WORD_TOKEN_CACHE = new Map();
+
+  let wordMap = null;
+  let charMap = null;
+
+  function msg(ru, en) {
+    return { ru: ru, en: en };
+  }
+
+  function ensureMaps() {
+    if (wordMap && charMap) return;
+    wordMap = new Map();
+    charMap = new Map();
+    if (!MODEL) return;
+    for (let i = 0; i < MODEL.word.vocabulary.length; i++) wordMap.set(MODEL.word.vocabulary[i], i);
+    for (let i = 0; i < MODEL.char.vocabulary.length; i++) charMap.set(MODEL.char.vocabulary[i], i);
+  }
+
+  function tokenizeWords(text) {
+    const cached = WORD_TOKEN_CACHE.get(text);
+    if (cached) return cached;
+    const tokens = text.toLowerCase().match(WORD_TOKEN_RE) || [];
+    if (WORD_TOKEN_CACHE.size > 800) WORD_TOKEN_CACHE.clear();
+    WORD_TOKEN_CACHE.set(text, tokens);
+    return tokens;
+  }
+
+  function addWordNgrams(tokens, counts) {
+    if (!MODEL) return;
+    for (let i = 0; i < tokens.length; i++) {
+      const unigram = tokens[i];
+      const iu = wordMap.get(unigram);
+      if (iu !== undefined) counts.set(iu, (counts.get(iu) || 0) + 1);
+      if (i + 1 < tokens.length) {
+        const bigram = unigram + " " + tokens[i + 1];
+        const ib = wordMap.get(bigram);
+        if (ib !== undefined) counts.set(ib, (counts.get(ib) || 0) + 1);
+      }
+    }
+  }
+
+  function addCharNgrams(text, counts) {
+    if (!MODEL) return;
+    const chars = Array.from(text.toLowerCase());
+    const minN = MODEL.char.ngramRange[0];
+    const maxN = MODEL.char.ngramRange[1];
+    for (let n = minN; n <= maxN; n++) {
+      for (let i = 0; i + n <= chars.length; i++) {
+        const gram = chars.slice(i, i + n).join("");
+        const idx = charMap.get(gram);
+        if (idx !== undefined) counts.set(idx, (counts.get(idx) || 0) + 1);
+      }
+    }
+  }
+
+  function tfidfLogit(counts, spec) {
+    let normSq = 0;
+    const values = [];
+    counts.forEach(function (count, idx) {
+      const tf = 1 + Math.log(count);
+      const value = tf * spec.idf[idx];
+      values.push([idx, value]);
+      normSq += value * value;
+    });
+    const norm = Math.sqrt(normSq) || 1;
+    let dot = 0;
+    const contributions = [];
+    for (let i = 0; i < values.length; i++) {
+      const idx = values[i][0];
+      const value = values[i][1] / norm;
+      const c = value * spec.coef[idx];
+      dot += c;
+      contributions.push({ index: idx, value: value, contribution: c });
+    }
+    return { logit: spec.intercept + dot, contributions: contributions };
+  }
+
+  function baseProbabilities(text) {
+    ensureMaps();
+    if (!MODEL) return { word: 0.5, char: 0.5, style: 0.5, wordContrib: [], styleContrib: [] };
+
+    const wordCounts = new Map();
+    addWordNgrams(tokenizeWords(text), wordCounts);
+    const wordResult = tfidfLogit(wordCounts, MODEL.word);
+
+    const charCounts = new Map();
+    addCharNgrams(text, charCounts);
+    const charResult = tfidfLogit(charCounts, MODEL.char);
+
+    const rawStyle = F.styleFeatures(text);
+    let styleLogit = MODEL.style.intercept;
+    const styleContrib = [];
+    for (let i = 0; i < rawStyle.length; i++) {
+      const scale = MODEL.style.scale[i] || 1;
+      const z = (rawStyle[i] - MODEL.style.mean[i]) / scale;
+      const c = z * MODEL.style.coef[i];
+      styleLogit += c;
+      styleContrib.push({ index: i, name: MODEL.style.names[i], z: z, raw: rawStyle[i], contribution: c });
+    }
+
+    return {
+      word: U.sigmoid(wordResult.logit),
+      char: U.sigmoid(charResult.logit),
+      style: U.sigmoid(styleLogit),
+      wordContrib: wordResult.contributions,
+      styleContrib: styleContrib,
+      rawStyle: rawStyle
+    };
+  }
+
+  function metaProbability(base) {
+    if (!MODEL) return 0.5;
+    const coef = MODEL.meta.coef;
+    const logit = MODEL.meta.intercept + coef[0] * base.word + coef[1] * base.char + coef[2] * base.style;
+    return U.sigmoid(logit);
+  }
+
+  function thresholds(settings) {
+    const sensitivity = U.clamp(Number(settings && settings.sensitivity != null ? settings.sensitivity : 60), 0, 100) / 100;
+    const ai = 0.80 - 0.25 * sensitivity;
+    return { ai: ai, human: 1 - ai, sensitivity: sensitivity };
+  }
+
+  function labelForScore(score, thresholdsValue) {
+    if (score >= thresholdsValue.ai) return "ai";
+    if (score <= thresholdsValue.human) return "human";
+    return "unknown";
+  }
+
+  function shortTextAdjust(score, wordCount) {
+    if (wordCount >= 6) return score;
+    const factor = 0.35 + 0.1 * Math.max(0, wordCount);
+    return 0.5 + (score - 0.5) * U.clamp(factor, 0.35, 0.95);
+  }
+
+  function buildRuleReasons(signals, lang) {
+    const reasons = [];
+    const aiPhrases = U.unique(signals.aiPhrases).slice(0, 3);
+    if (aiPhrases.length) {
+      reasons.push({
+        kind: "rule",
+        side: "ai",
+        weight: Math.min(0.9, 0.25 + aiPhrases.length * 0.12),
+        label: msg(
+          "AI-клише: «" + aiPhrases.slice(0, 2).join("», «") + "»",
+          "AI clichés: “" + aiPhrases.slice(0, 2).join("”, “") + "”"
+        )
+      });
+    }
+    const aiWords = U.unique(signals.aiWords).slice(0, 4);
+    if (aiWords.length) {
+      reasons.push({
+        kind: "rule",
+        side: "ai",
+        weight: Math.min(0.75, 0.2 + aiWords.length * 0.08),
+        label: msg(
+          "Слова-маркеры: " + aiWords.slice(0, 3).join(", "),
+          "Marker words: " + aiWords.slice(0, 3).join(", ")
+        )
+      });
+    }
+    const humanPhrases = U.unique(signals.humanPhrases).slice(0, 2);
+    if (humanPhrases.length) {
+      reasons.push({
+        kind: "rule",
+        side: "human",
+        weight: Math.min(0.8, 0.25 + humanPhrases.length * 0.15),
+        label: msg(
+          "Живая речь: «" + humanPhrases.join("», «") + "»",
+          "Casual speech: “" + humanPhrases.join("”, “") + "”"
+        )
+      });
+    }
+    const humanWords = U.unique(signals.humanWords).slice(0, 5);
+    if (humanWords.length) {
+      reasons.push({
+        kind: "rule",
+        side: "human",
+        weight: Math.min(0.8, 0.2 + humanWords.length * 0.08),
+        label: msg(
+          "Разговорные маркеры: " + humanWords.slice(0, 4).join(", "),
+          "Casual markers: " + humanWords.slice(0, 4).join(", ")
+        )
+      });
+    }
+    return reasons;
+  }
+
+  const STYLE_REASON_WHITELIST = new Set([
+    "cv_sentence_len",
+    "sentence_len_entropy",
+    "type_token_ratio",
+    "hapax_ratio",
+    "repetition_ratio",
+    "unique_bigram_ratio",
+    "unique_trigram_ratio",
+    "content_word_repetition",
+    "sentence_start_repetition",
+    "sentence_start_diversity",
+    "first_person_per_100words",
+    "second_person_per_100words",
+    "contraction_per_100words",
+    "hedging_per_100words",
+    "filler_per_100words",
+    "typo_signal_per_100words",
+    "lowercase_start_ratio",
+    "no_terminal_punctuation_ratio",
+    "repeated_punctuation_ratio",
+    "avg_word_len",
+    "long_word_ratio",
+    "short_word_ratio",
+    "readability_score",
+    "avg_syllables_per_word",
+    "comma_to_period_ratio",
+    "parenthesis_per_sentence",
+    "adjacent_sentence_similarity"
+  ]);
+
+  function buildStyleReasons(styleContrib, lang) {
+    const sorted = styleContrib.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
+    const reasons = [];
+    for (let i = 0; i < sorted.length && reasons.length < 5; i++) {
+      const item = sorted[i];
+      if (Math.abs(item.contribution) < 0.06) continue;
+      if (!STYLE_REASON_WHITELIST.has(item.name)) continue;
+      const meta = F.STYLE_META[item.name];
+      if (!meta) continue;
+      const dir = item.z >= 0 ? "high" : "low";
+      reasons.push({
+        kind: "style",
+        side: item.contribution > 0 ? "ai" : "human",
+        weight: Math.min(0.8, Math.abs(item.contribution)),
+        feature: item.name,
+        direction: dir,
+        label: meta[lang] && meta[lang][dir] ? msg(meta.ru[dir], meta.en[dir]) : msg(item.name, item.name)
+      });
+    }
+    return reasons;
+  }
+
+  function buildWordReasons(wordContrib, lang) {
+    if (!MODEL) return [];
+    const sorted = wordContrib.slice().sort(function (a, b) { return Math.abs(b.contribution) - Math.abs(a.contribution); });
+    const reasons = [];
+    const seen = new Set();
+    for (let i = 0; i < sorted.length && reasons.length < 4; i++) {
+      const item = sorted[i];
+      if (Math.abs(item.contribution) < 0.035) continue;
+      const token = MODEL.word.vocabulary[item.index];
+      if (!token || token.length < 4 || !/\p{L}/u.test(token)) continue;
+      if (seen.has(token)) continue;
+      seen.add(token);
+      reasons.push({
+        kind: "word",
+        side: item.contribution > 0 ? "ai" : "human",
+        weight: Math.min(0.8, Math.abs(item.contribution)),
+        token: token,
+        label: msg("Модель заметила: «" + token + "»", "Model spotted: “" + token + "”")
+      });
+    }
+    return reasons;
+  }
+
+  function analyzeBot(authorMeta, text) {
+    const meta = authorMeta || {};
+    const reasons = [];
+    let score = 0;
+    const handle = String(meta.handle || meta.author || "").replace(/^@/, "");
+    const name = String(meta.name || meta.authorName || "");
+    const bio = String(meta.bio || "");
+    const hay = (handle + " " + name + " " + bio).toLowerCase();
+
+    if (/bot|gpt|auto|ai[-_ ]?gen/i.test(hay)) {
+      score += 0.2;
+      reasons.push({ side: "bot", label: msg("В имени или bio есть «bot»/«AI»", "Name or bio contains “bot”/“AI”") });
+    }
+    if (/\d{5,}$/.test(handle)) {
+      score += 0.24;
+      reasons.push({ side: "bot", label: msg("Длинный числовой хвост в нике", "Long numeric suffix in handle") });
+    }
+    for (let i = 0; i < L.botBioKeywords.length; i++) {
+      if (bio.toLowerCase().indexOf(L.botBioKeywords[i].toLowerCase()) !== -1) {
+        score += 0.2;
+        reasons.push({ side: "bot", label: msg("Ключевое слово в bio: «" + L.botBioKeywords[i] + "»", "Bio keyword: “" + L.botBioKeywords[i] + "”") });
+        break;
+      }
+    }
+    if (meta.defaultAvatar) {
+      score += 0.14;
+      reasons.push({ side: "bot", label: msg("Стандартный аватар", "Default avatar") });
+    } else if (meta.hasAvatar === false) {
+      score += 0.07;
+      reasons.push({ side: "bot", label: msg("Нет аватара", "No avatar") });
+    }
+    if (meta.ageDays != null && meta.ageDays < 30) {
+      score += 0.27;
+      reasons.push({ side: "bot", label: msg("Аккаунт младше 30 дней", "Account younger than 30 days") });
+    } else if (meta.ageDays != null && meta.ageDays < 90) {
+      score += 0.1;
+      reasons.push({ side: "bot", label: msg("Аккаунт младше 90 дней", "Account younger than 90 days") });
+    }
+    if (meta.postsInFeed >= 8) {
+      score += 0.35;
+      reasons.push({ side: "bot", label: msg("Очень много постов в ленте за сессию", "Many posts in the feed this session") });
+    } else if (meta.postsInFeed >= 4) {
+      score += 0.18;
+      reasons.push({ side: "bot", label: msg("Повторяющиеся посты в ленте", "Repeated posts in the feed") });
+    }
+    if (meta.duplicateText) {
+      score += 0.22;
+      reasons.push({ side: "bot", label: msg("Тот же текст встречается у другого автора", "Same text appears under another author") });
+    }
+    if (meta.verified) {
+      score -= 0.22;
+    }
+    if (meta.followers != null && meta.following != null && meta.followers < 10 && meta.following > 500) {
+      score += 0.14;
+      reasons.push({ side: "bot", label: msg("Подписок намного больше, чем подписчиков", "Following far exceeds followers") });
+    }
+    const history = meta.localHistory;
+    if (history) {
+      const seen = Number(history.seen || 0);
+      const aiFeedback = Number(history.ai || 0);
+      const humanFeedback = Number(history.human || 0);
+      if (seen >= 8) {
+        score += 0.1;
+        reasons.push({ side: "bot", label: msg("Много постов этого автора в локальной истории", "Many posts from this author in local history") });
+      } else if (seen >= 4) {
+        score += 0.05;
+      }
+      if (aiFeedback > humanFeedback && aiFeedback >= 1) {
+        score += 0.12;
+      } else if (humanFeedback > aiFeedback && humanFeedback >= 1) {
+        score -= 0.12;
+      }
+    }
+
+    score = U.clamp(score, 0, 1);
+    const label = score >= 0.6 ? "bot" : score >= 0.4 ? "suspicious" : "human";
+    return { score: score, label: label, reasons: reasons.slice(0, 4) };
+  }
+
+  function buildAccount(meta, bot, trusted) {
+    const m = meta || {};
+    const history = m.localHistory || null;
+    const reasons = [];
+    let trust = 0.5;
+    let available = false;
+
+    if (m.verified) {
+      trust += 0.2;
+      available = true;
+      reasons.push({ side: "human", label: msg("Аккаунт верифицирован", "Verified account") });
+    }
+    if (m.ageDays != null) {
+      available = true;
+      const days = Number(m.ageDays);
+      if (days >= 730) {
+        trust += 0.25;
+        reasons.push({ side: "human", label: msg("Аккаунт старше 2 лет", "Account older than 2 years") });
+      } else if (days >= 365) {
+        trust += 0.2;
+        reasons.push({ side: "human", label: msg("Аккаунт старше года", "Account older than a year") });
+      } else if (days >= 90) {
+        trust += 0.1;
+      } else if (days < 30) {
+        trust -= 0.3;
+        reasons.push({ side: "ai", label: msg("Аккаунт младше 30 дней", "Account younger than 30 days") });
+      } else if (days < 90) {
+        trust -= 0.15;
+        reasons.push({ side: "ai", label: msg("Аккаунт младше 90 дней", "Account younger than 90 days") });
+      }
+    }
+    if (m.postsInFeed >= 8) {
+      trust -= 0.18;
+      available = true;
+      reasons.push({ side: "ai", label: msg("Много постов автора в ленте за сессию", "Many posts by this author in the feed this session") });
+    } else if (m.postsInFeed >= 4) {
+      trust -= 0.1;
+      available = true;
+    }
+    if (m.duplicateText) {
+      trust -= 0.15;
+      available = true;
+      reasons.push({ side: "ai", label: msg("Тот же текст встречается у другого автора", "Same text appears under another author") });
+    }
+    if (m.defaultAvatar) {
+      trust -= 0.15;
+      available = true;
+      reasons.push({ side: "ai", label: msg("Стандартный аватар", "Default avatar") });
+    }
+    if (m.bio) {
+      available = true;
+      const bio = String(m.bio).toLowerCase();
+      for (let i = 0; i < L.botBioKeywords.length; i++) {
+        if (bio.indexOf(L.botBioKeywords[i].toLowerCase()) !== -1) {
+          trust -= 0.15;
+          reasons.push({ side: "ai", label: msg("Bio содержит «" + L.botBioKeywords[i] + "»", "Bio contains “" + L.botBioKeywords[i] + "”") });
+          break;
+        }
+      }
+    }
+    if (m.followers != null) {
+      available = true;
+      if (Number(m.followers) >= 1000) trust += 0.1;
+    }
+    if (history) {
+      available = true;
+      const seen = Number(history.seen || 0);
+      const aiFeedback = Number(history.ai || 0);
+      const humanFeedback = Number(history.human || 0);
+      if (seen >= 4) trust -= 0.08;
+      if (humanFeedback > aiFeedback && humanFeedback >= 1) {
+        trust += Math.min(0.15, humanFeedback * 0.05);
+        reasons.push({ side: "human", label: msg("Локальный фидбек: человек " + humanFeedback + " / AI " + aiFeedback, "Local feedback: human " + humanFeedback + " / AI " + aiFeedback) });
+      } else if (aiFeedback > humanFeedback && aiFeedback >= 1) {
+        trust -= Math.min(0.2, aiFeedback * 0.07);
+        reasons.push({ side: "ai", label: msg("Локальный фидбек: AI " + aiFeedback + " / человек " + humanFeedback, "Local feedback: AI " + aiFeedback + " / human " + humanFeedback) });
+      }
+    }
+    if (bot) {
+      trust -= (bot.score || 0) * 0.3;
+      if (bot.label === "bot" || bot.label === "suspicious") available = true;
+    }
+    if (trusted) {
+      trust = 1;
+      available = true;
+      reasons.push({ side: "human", label: msg("Автор в белом списке", "Author is whitelisted") });
+    }
+    trust = U.clamp(trust, 0, 1);
+    const label = trust >= 0.65 ? "trusted" : trust <= 0.35 ? "suspicious" : "neutral";
+    return {
+      available: available,
+      trust: trust,
+      label: label,
+      reasons: reasons.slice(0, 7),
+      ageDays: m.ageDays != null ? Number(m.ageDays) : null,
+      postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
+      verified: !!m.verified,
+      defaultAvatar: !!m.defaultAvatar,
+      hasAvatar: m.hasAvatar !== false,
+      bio: m.bio || "",
+      postsInFeed: m.postsInFeed || 0,
+      duplicateText: !!m.duplicateText,
+      localHistory: history ? {
+        seen: Number(history.seen || 0),
+        ai: Number(history.ai || 0),
+        human: Number(history.human || 0),
+        firstSeen: history.firstSeen || null,
+        lastSeen: history.lastSeen || null
+      } : null,
+      bot: bot
+    };
+  }
+
+  function analyzeImage(image, postText) {
+    const img = image || {};
+    const reasons = [];
+    let score = 0;
+    const hay = (
+      String(img.src || "") + " " + String(img.alt || "") + " " + String(img.title || "") + " " +
+      String(img.filename || "") + " " + String(postText || "")
+    ).toLowerCase().slice(0, 6000);
+
+    if (img.aiHint) {
+      score += 0.9;
+      reasons.push({ side: "image", label: msg("Изображение помечено как AI в демо-данных", "Image is marked as AI in the demo data") });
+    }
+    if (img.sourceHint) {
+      score += 0.55;
+      reasons.push({ side: "image", label: msg("Источник: " + img.sourceHint, "Source: " + img.sourceHint) });
+    }
+    for (let i = 0; i < L.aiImageKeywords.length; i++) {
+      const keyword = L.aiImageKeywords[i];
+      if (hay.indexOf(keyword.toLowerCase()) !== -1) {
+        if (!img.aiHint && !img.sourceHint) {
+          score += 0.6;
+          reasons.push({ side: "image", label: msg("Подпись/URL содержит «" + keyword + "»", "Caption/URL contains “" + keyword + "”") });
+        }
+        break;
+      }
+    }
+    const width = Number(img.width || 0);
+    const height = Number(img.height || 0);
+    if ((width === 1024 && height === 1024) || (width === 1024 && height === 1792) || (width === 1792 && height === 1024) || (width === 512 && height === 512) || (width === 768 && height === 768)) {
+      score += 0.1;
+      reasons.push({ side: "image", label: msg("Типичный размер генератора: " + width + "×" + height, "Typical generator size: " + width + "×" + height) });
+    }
+    score = U.clamp(score, 0, 1);
+    const label = score >= 0.55 ? "ai" : "unknown";
+    return { score: score, label: label, reasons: reasons.slice(0, 3) };
+  }
+
+  function analyzeVideo(video, postText) {
+    const vid = video || {};
+    const reasons = [];
+    let score = 0;
+    const hay = (
+      String(vid.title || "") + " " + String(vid.description || "") + " " +
+      String(vid.disclosure || "") + " " + String(vid.transcript || "") + " " + String(postText || "")
+    ).toLowerCase().slice(0, 8000);
+
+    let disclosureHit = false;
+    for (let i = 0; i < L.aiVideoKeywords.length; i++) {
+      const keyword = L.aiVideoKeywords[i];
+      if (hay.indexOf(keyword.toLowerCase()) !== -1) {
+        const strong = /altered|synthetic|сгенерирован|синтетическ|изменен/.test(keyword.toLowerCase());
+        score += strong ? 0.72 : 0.5;
+        reasons.push({ side: "video", label: msg("Disclosure/описание: «" + keyword + "»", "Disclosure/description: “" + keyword + "”") });
+        disclosureHit = true;
+        break;
+      }
+    }
+    if (vid.aiHint) {
+      score += 0.3;
+      reasons.push({ side: "video", label: msg("Видео помечено как AI в демо-данных", "Video is marked as AI in the demo data") });
+    }
+
+    const textForModel = [vid.title, vid.description, vid.transcript].filter(Boolean).join("\n").trim();
+    if (textForModel.length >= 30) {
+      const base = baseProbabilities(textForModel);
+      const p = metaProbability(base);
+      if (p >= 0.58) {
+        score += Math.min(0.24, (p - 0.5) * 0.6);
+        reasons.push({
+          side: "video",
+          label: msg(
+            "Текст видео похож на AI: " + Math.round(p * 100) + "%",
+            "Video text looks AI-like: " + Math.round(p * 100) + "%"
+          )
+        });
+      } else if (p <= 0.32) {
+        reasons.push({
+          side: "video",
+          label: msg(
+            "Текст видео похож на человеческий: " + Math.round((1 - p) * 100) + "%",
+            "Video text looks human: " + Math.round((1 - p) * 100) + "%"
+          )
+        });
+      }
+      const signals = F.lexiconSignals(textForModel);
+      if (signals.aiPhrases.length) {
+        score += Math.min(0.1, signals.aiPhrases.length * 0.02);
+        reasons.push({
+          side: "video",
+          label: msg("AI-клише в видео: «" + signals.aiPhrases.slice(0, 2).join("», «") + "»", "AI clichés in video: “" + signals.aiPhrases.slice(0, 2).join("”, “") + "”")
+        });
+      }
+    }
+
+    const channel = String(vid.channel || "").toLowerCase();
+    if (/(^|\b)(ai|bot|synth|automated|faceless|generated|нейросет|автомат|синтет)/i.test(channel)) {
+      score += 0.12;
+      reasons.push({ side: "video", label: msg("Название канала: «" + vid.channel + "»", "Channel name: “" + vid.channel + "”") });
+    }
+
+    if (vid.thumbnail) {
+      const thumb = analyzeImage(vid.thumbnail, postText);
+      if (thumb.label === "ai") {
+        score += 0.12;
+        reasons.push({ side: "video", label: msg("Превью похоже на AI-изображение", "Thumbnail looks AI-generated") });
+      }
+    }
+
+    score = U.clamp(score, 0, 1);
+    return {
+      score: score,
+      label: score >= 0.55 ? "ai" : "unknown",
+      reasons: reasons.slice(0, 5),
+      disclosure: disclosureHit
+    };
+  }
+
+  function computeDeep(text, base, signals, wordCount, account) {
+    if (!MODEL || !base.rawStyle) return null;
+    const names = MODEL.style.names;
+    const raw = base.rawStyle;
+    const index = {};
+    for (let i = 0; i < names.length; i++) index[names[i]] = i;
+    function value(name) {
+      return index[name] != null ? raw[index[name]] : 0;
+    }
+    const sentences = F.splitSentences(text).map(function (s) { return s.trim(); }).filter(Boolean);
+    const proseSentences = sentences.filter(function (s) {
+      return !/^\s*(?:[-*•]|\d+[.)])\s+/.test(s);
+    });
+    const proseLens = proseSentences.map(function (s) { return F.getWords(s).length; }).filter(function (n) { return n > 0; });
+    const proseAvg = proseLens.length ? proseLens.reduce(function (a, b) { return a + b; }, 0) / proseLens.length : 0;
+    const proseStd = proseLens.length > 1
+      ? Math.sqrt(proseLens.reduce(function (a, b) { return a + Math.pow(b - proseAvg, 2); }, 0) / proseLens.length)
+      : 0;
+    const proseCv = proseAvg ? proseStd / proseAvg : 0;
+    const count = wordCount || F.getWords(text).length;
+    const aiDensity = signals.aiCount / Math.max(1, count) * 100;
+    const humanDensity = signals.humanCount / Math.max(1, count) * 100;
+    const cv = value("cv_sentence_len");
+    const rhythmCv = proseLens.length >= 2 ? proseCv : cv;
+    const firstPerson = value("first_person_per_100words");
+    const contractions = value("contraction_per_100words");
+    const emoji = value("emoji_per_100chars");
+    const uniqueBigram = value("unique_bigram_ratio");
+    const repetition = value("repetition_ratio");
+    const startDiversity = value("sentence_start_diversity");
+    const modelScore = (base.word + base.char + base.style) / 3 * 100;
+    const categories = [
+      { key: "lexicon", score: Math.round(U.clamp(50 + aiDensity * 4 - humanDensity * 6, 0, 100)) },
+      { key: "rhythm", score: Math.round(U.clamp(100 - rhythmCv * 160, 0, 100)) },
+      { key: "voice", score: Math.round(U.clamp(65 - firstPerson * 1.5 - contractions * 2 - humanDensity * 3 - emoji * 4, 0, 100)) },
+      { key: "repetition", score: Math.round(U.clamp(50 + (1 - uniqueBigram) * 60 + repetition * 40 - startDiversity * 40, 0, 100)) },
+      { key: "model", score: Math.round(U.clamp(modelScore, 0, 100)) },
+      { key: "account", score: account ? Math.round(U.clamp(100 - account.trust * 100, 0, 100)) : 50 }
+    ];
+    const profile = {
+      words: count,
+      sentences: sentences.length,
+      avgSentenceLen: Math.round(value("avg_sentence_len") * 10) / 10,
+      burstiness: Math.round(rhythmCv * 100) / 100,
+      vocabulary: Math.round(value("type_token_ratio") * 100) / 100,
+      cliches: signals.aiCount,
+      humanMarkers: signals.humanCount,
+      repeatedBigrams: Math.round((1 - uniqueBigram) * 100),
+      typos: Math.round(value("typo_signal_per_100words") * 10) / 10,
+      accountTrust: account ? Math.round(account.trust * 100) : null
+    };
+
+    let highlights = [];
+    if (sentences.length >= 3 && count >= 25) {
+      const candidates = sentences.filter(function (s) { return F.getWords(s).length >= 3; }).slice(0, 10);
+      if (candidates.length >= 2) {
+        const scored = candidates.map(function (s) {
+          const b = baseProbabilities(s);
+          return { text: U.truncate(s, 180), score: metaProbability(b) };
+        });
+        scored.sort(function (a, b) { return b.score - a.score; });
+        const topAi = scored[0];
+        const topHuman = scored[scored.length - 1];
+        if (topAi) highlights.push({ side: "ai", text: topAi.text, score: topAi.score });
+        if (topHuman && topHuman !== topAi) highlights.push({ side: "human", text: topHuman.text, score: topHuman.score });
+      }
+    }
+
+    const range = Math.max(base.word, base.char, base.style) - Math.min(base.word, base.char, base.style);
+    return {
+      profile: profile,
+      categories: categories,
+      agreement: {
+        agree: range < 0.25,
+        range: Math.round(range * 100) / 100,
+        word: Math.round(base.word * 100),
+        char: Math.round(base.char * 100),
+        style: Math.round(base.style * 100)
+      },
+      sentences: highlights
+    };
+  }
+
+  NS.analyze = function (input) {
+    const data = input || {};
+    const settings = data.settings || {};
+    const text = U.normalizeText(data.text || "");
+    const lang = U.detectLang(text);
+    const words = tokenizeWords(text);
+    const wordCount = words.length;
+    const base = baseProbabilities(text);
+    const signals = F.lexiconSignals(text);
+    const bot = settings.detectBots === false ? { score: 0, label: "unknown", reasons: [] } : analyzeBot(data.authorMeta, text);
+    const account = buildAccount(data.authorMeta, bot, data.trusted);
+    let score = metaProbability(base);
+    if (wordCount < 6) score = shortTextAdjust(score, wordCount);
+
+    // Rule layer: only nudges the uncertain middle band. It does not override
+    // confident model decisions, and every signal is shown in the panel.
+    if (score >= 0.42 && score <= 0.72) {
+      const strongAi = signals.aiPhrases.length >= 3 || (signals.aiPhrases.length >= 2 && signals.aiWords.length >= 3);
+      const strongHuman = signals.humanPhrases.length >= 1 && signals.humanCount >= 3;
+      if (strongAi && !strongHuman) score = Math.max(score, 0.68);
+      else if (strongHuman && !strongAi) score = Math.min(score, 0.32);
+    }
+    if (score < 0.42) {
+      const cliche = signals.aiPhrases.length + Math.min(4, signals.aiWords.length);
+      if (cliche >= 6 && signals.humanCount <= 2) score = Math.max(score, 0.68);
+    }
+    if (settings.detectBots !== false && account.available) {
+      score = U.clamp(score + (0.5 - account.trust) * 0.12, 0.01, 0.99);
+    }
+    score = U.clamp(score, 0.01, 0.99);
+
+    const thr = thresholds(settings);
+    let label = wordCount < 3 ? "unknown" : labelForScore(score, thr);
+    const reasons = [];
+
+    if (wordCount < 6) {
+      reasons.push({
+        kind: "short",
+        side: "unknown",
+        weight: 0,
+        label: msg("Слишком короткий текст — уверенность снижена", "Text is too short — confidence reduced")
+      });
+    }
+
+    reasons.push.apply(reasons, buildRuleReasons(signals, lang));
+    reasons.push.apply(reasons, buildStyleReasons(base.styleContrib, lang));
+
+    const images = (data.images || []).map(function (img) {
+      return Object.assign({}, img, { analysis: analyzeImage(img, text) });
+    });
+    const video = data.video ? Object.assign({}, data.video, { analysis: analyzeVideo(data.video, text) }) : null;
+
+    if (video && video.analysis && video.analysis.label === "ai") {
+      score = Math.max(score, 0.7);
+      label = "ai";
+      reasons.unshift({
+        kind: "video",
+        side: "ai",
+        weight: Math.min(1, video.analysis.score || 0.7),
+        label: msg(
+          "AI-видео: " + Math.round((video.analysis.score || 0) * 100) + "%",
+          "AI video: " + Math.round((video.analysis.score || 0) * 100) + "%"
+        )
+      });
+    }
+
+    if (bot.label === "bot" && label !== "ai") {
+      label = "bot";
+    }
+
+    const confidence = label === "ai" ? score : label === "human" ? 1 - score : 0;
+    const summary = {
+      ai: msg("Вероятно, AI-текст", "Likely AI-generated text"),
+      human: msg("Похоже на человека", "Looks human-written"),
+      unknown: msg("Недостаточно сигналов", "Not enough signal"),
+      bot: msg("Похоже на бота", "Looks like a bot")
+    }[label];
+
+    return {
+      version: "0.2.0",
+      text: text,
+      hash: U.hashText(text),
+      lang: lang,
+      score: score,
+      confidence: confidence,
+      label: label,
+      thresholds: thr,
+      summary: summary,
+      reasons: reasons.slice(0, 7),
+      signals: signals,
+      base: { word: base.word, char: base.char, style: base.style },
+      deep: computeDeep(text, base, signals, wordCount, account),
+      account: account,
+      bot: bot,
+      images: images,
+      video: video,
+      wordCount: wordCount
+    };
+  };
+
+  NS.analyzeBot = analyzeBot;
+  NS.analyzeImage = analyzeImage;
+  NS.analyzeVideo = analyzeVideo;
+  NS.thresholds = thresholds;
+})();

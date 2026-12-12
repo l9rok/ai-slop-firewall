@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall — P2P-синхронизация</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="peer.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="top">
+      <div class="brand">
+        <img src="../assets/icons/icon128.png" alt="" width="48" height="48">
+        <div>
+          <h1>P2P-синхронизация</h1>
+          <p>Подписанные метки между доверенными пользователями. Без серверов.</p>
+        </div>
+      </div>
+      <button id="openOptions" class="btn">Настройки</button>
+    </header>
+
+    <div class="notice">
+      Нет сервера и общего аккаунта. Вы обмениваетесь подписанным файлом или кодом меток; импорт применяет их автоматически.
+    </div>
+
+    <main>
+      <section class="card">
+        <h2>Мой профиль</h2>
+        <div class="inline">
+          <label>Имя <input id="name" type="text" maxlength="60" placeholder="Как вас видят другие"></label>
+          <button id="saveName" class="btn primary">Сохранить</button>
+        </div>
+        <p class="muted">Ваш peer ID: <b id="peerId">—</b></p>
+        <label class="field-label" for="peerCode">Код пира — передайте его тому, кому доверяете</label>
+        <textarea id="peerCode" readonly rows="4" spellcheck="false"></textarea>
+        <div class="actions">
+          <button id="copyPeer" class="btn">Скопировать код пира</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Доверенные пиры</h2>
+        <p class="muted">Вставьте код пира, чтобы принимать его метки. Метки другого пира не применяются.</p>
+        <textarea id="trustedCode" rows="3" spellcheck="false" placeholder="ASF-PEER-1..."></textarea>
+        <div class="actions">
+          <button id="addTrusted" class="btn primary">Доверять пиру</button>
+        </div>
+        <div id="trustedList" class="list"></div>
+      </section>
+
+      <section class="card">
+        <h2>Метки</h2>
+        <div class="stats">
+          <div><b id="statOutbox">0</b><span>моих меток</span></div>
+          <div><b id="statReceived">0</b><span>получено</span></div>
+          <div><b id="statPeers">0</b><span>доверенных</span></div>
+        </div>
+        <div class="actions">
+          <button id="exportBundle" class="btn primary">Скачать bundle</button>
+          <button id="copyBundle" class="btn">Скопировать код меток</button>
+          <button id="importFileBtn" class="btn">Импорт файла</button>
+          <input id="importFile" type="file" accept="application/json" hidden>
+        </div>
+        <label class="field-label" for="bundleCode">Код меток — для обмена через любой мессенджер</label>
+        <textarea id="bundleCode" rows="5" spellcheck="false" placeholder="ASF-LABELS-1..."></textarea>
+        <div class="actions">
+          <button id="applyCode" class="btn primary">Применить код</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Настройки P2P</h2>
+        <label class="check"><input id="autoApply" type="checkbox"><span>Применять метки доверенных пиров</span></label>
+        <label class="check"><input id="shareFeedback" type="checkbox"><span>Делиться моими метками «Это AI / Это человек»</span></label>
+        <p class="note">Метки подписываются вашим ключом. Текст постов не передаётся — только отпечаток, сайт, класс и оценка.</p>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/crypto.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="peer.js"></script>
+</body>
+</html>

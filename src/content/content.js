@@ -1,0 +1,458 @@
+/* Content script: scan visible feed items, analyze locally, mount explainable badges. */
+(function () {
+  "use strict";
+
+  const siteInfo = globalThis.AISlopAdapters.detectSite();
+  if (!siteInfo) return;
+  const site = siteInfo.key;
+
+  const U = globalThis.AISlopUtils;
+  const A = globalThis.AISlopAdapters;
+  const D = globalThis.AISlopDetector;
+  const UI = globalThis.AISlopUI;
+  const S = globalThis.AISlopStorage;
+
+  const DEBUG = (function () {
+    try { return localStorage.getItem("aislop_debug") === "1"; } catch (_) { return false; }
+  })();
+
+  let settings = null;
+  let whitelist = [];
+  let active = false;
+  let observer = null;
+  let scanTimer = null;
+  let processing = false;
+  let queued = [];
+  let queuedSet = new Set();
+  let processed = new WeakSet();
+  let cache = new Map();
+  let authorCounts = new Map();
+  let textAuthors = new Map();
+  let authorHistory = {};
+  let authorHistoryTimer = null;
+  let peerLabels = {};
+  let peerSettings = { autoApply: true, shareFeedback: true };
+  let tabStats = { ai: 0, scanned: 0 };
+  let statsTimer = null;
+  let lastUrl = location.href;
+  let initialized = false;
+  let timersStarted = false;
+
+  function log() {
+    if (!DEBUG) return;
+    const args = Array.prototype.slice.call(arguments);
+    console.log.apply(console, ["[AI-Slop Firewall]", site].concat(args));
+  }
+
+  function scheduleAuthorHistorySave() {
+    clearTimeout(authorHistoryTimer);
+    authorHistoryTimer = setTimeout(function () {
+      S.saveAuthorHistory(authorHistory).catch(function () {});
+    }, 1500);
+  }
+
+  function resetPage() {
+    UI.removeAll();
+    processed = new WeakSet();
+    queued = [];
+    queuedSet = new Set();
+    cache.clear();
+    authorCounts.clear();
+    textAuthors.clear();
+    tabStats = { ai: 0, scanned: 0 };
+    log("page reset");
+  }
+
+  function queueTabStats() {
+    clearTimeout(statsTimer);
+    statsTimer = setTimeout(function () {
+      try {
+        if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage({ type: "TAB_STATS", ai: tabStats.ai, scanned: tabStats.scanned }, function () {});
+        }
+      } catch (_) {}
+    }, 450);
+  }
+
+  function scheduleScan() {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(scan, 260);
+  }
+
+  function scan() {
+    if (!active || !settings) return;
+    const items = A.getItems(site, document);
+    let added = 0;
+    for (let i = 0; i < items.length; i++) {
+      const el = items[i];
+      if (processed.has(el) || queuedSet.has(el)) continue;
+      queuedSet.add(el);
+      queued.push(el);
+      added++;
+    }
+    if (added) log("queued", added, "items");
+    processQueue();
+  }
+
+  function processQueue() {
+    if (processing) return;
+    if (!queued.length) {
+      queueTabStats();
+      return;
+    }
+    processing = true;
+    const batch = queued.splice(0, 6);
+    batch.forEach(function (el) { queuedSet.delete(el); });
+    batch.forEach(function (el) {
+      try {
+        processItem(el);
+      } catch (err) {
+        log("item error", err);
+      }
+    });
+    setTimeout(function () {
+      processing = false;
+      processQueue();
+    }, 24);
+  }
+
+  function trustedResult(text, hash) {
+    return {
+      version: "0.2.0",
+      text: text,
+      hash: hash,
+      lang: U.detectLang(text),
+      score: 0.99,
+      confidence: 0.99,
+      label: "human",
+      thresholds: { ai: 1, human: 0 },
+      summary: { ru: "Автор в белом списке", en: "Author is whitelisted" },
+      reasons: [{ kind: "trusted", side: "human", weight: 1, label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
+      signals: { aiPhrases: [], aiWords: [], humanPhrases: [], humanWords: [], aiCount: 0, humanCount: 0 },
+      base: { word: 0.01, char: 0.01, style: 0.01 },
+      bot: { score: 0, label: "unknown", reasons: [] },
+      images: [],
+      video: null,
+      wordCount: 0
+    };
+  }
+
+  function processItem(el) {
+    if (!el || processed.has(el)) return;
+    processed.add(el);
+    if (!el.isConnected) return;
+
+    const data = A.extract(site, el);
+    if (!data) return;
+    if (A.shouldSkip(site, el, data)) return;
+    const text = U.normalizeText(data.text || "");
+    if (!text) return;
+    data.text = text;
+
+    const authorKey = String(data.author || data.authorName || "").trim().toLowerCase();
+    const count = authorCounts.get(authorKey) || 0;
+    if (authorKey) authorCounts.set(authorKey, count + 1);
+    let localHistory = null;
+    if (authorKey) {
+      const historyKey = S.authorKey(site, authorKey);
+      localHistory = authorHistory[historyKey] || {
+        seen: 0,
+        ai: 0,
+        human: 0,
+        firstSeen: Date.now(),
+        lastSeen: Date.now()
+      };
+      localHistory.seen = (localHistory.seen || 0) + 1;
+      localHistory.lastSeen = Date.now();
+      authorHistory[historyKey] = localHistory;
+      scheduleAuthorHistorySave();
+    }
+    const hash = U.hashText(text);
+    const previousAuthor = textAuthors.get(hash);
+    const duplicateText = !!(previousAuthor && authorKey && previousAuthor !== authorKey);
+    if (!previousAuthor) textAuthors.set(hash, authorKey);
+    data.authorMeta = Object.assign({}, data.authorMeta || {}, {
+      postsInFeed: authorKey ? count + 1 : 0,
+      duplicateText: duplicateText,
+      localHistory: localHistory
+    });
+
+    const trusted = authorKey && S.isWhitelisted(authorKey, whitelist);
+    let result;
+    if (trusted) {
+      data.trusted = true;
+      result = trustedResult(text, hash);
+    } else {
+      const imageKey = (data.images || []).map(function (img) { return img.src || ""; }).join("|");
+      const videoKey = data.video ? String(data.video.title || "") + "|" + String(data.video.disclosure || "") : "";
+      const cacheKey = [
+        hash,
+        imageKey,
+        videoKey,
+        settings.sensitivity || 60,
+        settings.detectBots !== false ? "b1" : "b0",
+        settings.detectImages !== false ? "i1" : "i0"
+      ].join("|");
+      result = cache.get(cacheKey);
+      if (!result) {
+        result = D.analyze({
+          text: text,
+          author: data.author,
+          authorMeta: data.authorMeta,
+          images: settings.detectImages === false ? [] : data.images,
+          video: data.video,
+          settings: settings
+        });
+        cache.set(cacheKey, result);
+        if (cache.size > 600) {
+          const first = cache.keys().next().value;
+          cache.delete(first);
+        }
+      }
+    }
+
+    if (!trusted && peerSettings.autoApply !== false) {
+      const peerKey = site + ":" + hash;
+      const peer = peerLabels[peerKey];
+      if (peer) {
+        const peerLabel = peer.label === "ai" ? "ai" : "human";
+        const peerName = peer.peerName || peer.name || "пир";
+        result.peer = {
+          label: peerLabel,
+          peerName: peerName,
+          ts: peer.ts || null,
+          conflict: result.label !== "unknown" && result.label !== peerLabel
+        };
+        if (result.label === "unknown") {
+          result.localLabel = result.label;
+          result.label = peerLabel;
+          result.score = peerLabel === "ai" ? 0.88 : 0.12;
+          result.confidence = 0.88;
+          result.summary = peerLabel === "ai"
+            ? { ru: "AI — метка доверенного пира", en: "AI — trusted peer label" }
+            : { ru: "Человек — метка доверенного пира", en: "Human — trusted peer label" };
+          result.reasons.unshift({
+            kind: "peer",
+            side: peerLabel,
+            weight: 1,
+            label: {
+              ru: "Доверенный пир: " + peerName,
+              en: "Trusted peer: " + peerName
+            }
+          });
+        }
+      }
+    }
+    el.setAttribute("data-aislop-label", result.label);
+    el.setAttribute("data-aislop-score", String(Math.round((result.score || 0) * 100)));
+    if (result.peer) el.setAttribute("data-aislop-peer", "1");
+    if (result.bot && result.bot.label === "bot") el.setAttribute("data-aislop-bot", "1");
+    const callbacks = makeCallbacks(el, data, result);
+    const host = UI.mountBadge(el, result, data, settings, callbacks);
+    if (host) {
+      const images = result.images || [];
+      images.forEach(function (img) {
+        if (img.element && img.analysis && img.analysis.label === "ai") {
+          UI.mountImageBadge(img.element, img.analysis, settings, callbacks);
+        }
+      });
+    }
+
+    const isBot = result.bot && result.bot.label === "bot";
+    const aiImages = (result.images || []).filter(function (img) {
+      return img.analysis && img.analysis.label === "ai";
+    }).length;
+    S.incrementStats({
+      site: site,
+      label: result.label === "bot" ? "unknown" : result.label,
+      bot: isBot,
+      images: aiImages,
+      id: (data.id || hash) + "-" + hash
+    });
+    tabStats.scanned++;
+    if (result.label === "ai" || result.label === "bot") tabStats.ai++;
+    queueTabStats();
+    log("item", data.author || data.authorName, result.label, Math.round(result.score * 100) + "%");
+  }
+
+  function makeCallbacks(item, data, result) {
+    return {
+      onFeedback: function (entry, feedback) {
+        S.addFeedback({
+          site: site,
+          author: data.author || data.authorName || "",
+          textHash: result.hash,
+          label: feedback,
+          predicted: result.label,
+          score: Number((result.score || 0).toFixed(3)),
+          bot: result.bot ? result.bot.label : "unknown",
+          textPreview: String(data.text || "").slice(0, 180)
+        });
+        const author = data.author || data.authorName || "";
+        if (author) {
+          const historyKey = S.authorKey(site, author);
+          const entry = authorHistory[historyKey] || {
+            seen: 0,
+            ai: 0,
+            human: 0,
+            firstSeen: Date.now(),
+            lastSeen: Date.now()
+          };
+          if (feedback === "ai") entry.ai = (entry.ai || 0) + 1;
+          else if (feedback === "human") entry.human = (entry.human || 0) + 1;
+          entry.lastSeen = Date.now();
+          authorHistory[historyKey] = entry;
+          scheduleAuthorHistorySave();
+        }
+        if (peerSettings.shareFeedback !== false) {
+          S.addPeerOutbox({
+            fingerprint: result.hash,
+            site: site,
+            label: feedback,
+            score: Math.round((result.score || 0) * 100),
+            author: author,
+            ts: Date.now()
+          });
+        }
+        if (settings.optInSignals) {
+          S.queueOptInSignal({
+            site: site,
+            predicted: result.label,
+            feedback: feedback,
+            scoreBucket: Math.round((result.score || 0) * 10) / 10,
+            bot: result.bot ? result.bot.label : "unknown"
+          });
+        }
+      },
+      onWhitelist: function (entry, isTrusted) {
+        const author = data.author || data.authorName || "";
+        if (!author) return;
+        if (isTrusted) {
+          S.addWhitelist(author).then(function (list) { whitelist = list; });
+        } else {
+          S.removeWhitelist(author).then(function (list) { whitelist = list; });
+        }
+      },
+      onToggleHide: function (entry, hidden) {
+        if (entry.type === "image") {
+          if (entry.image) {
+            entry.image.style.display = hidden ? "none" : "";
+            if (hidden) entry.image.setAttribute("data-aislop-hidden", "1");
+            else entry.image.removeAttribute("data-aislop-hidden");
+          }
+          return;
+        }
+        if (hidden) {
+          UI.applyAction(item, result, Object.assign({}, settings, { action: "hide" }));
+        } else {
+          UI.applyAction(item, result, Object.assign({}, settings, { action: "label" }));
+        }
+      },
+      onHideImages: function () {
+        (result.images || []).forEach(function (img) {
+          if (img.analysis && img.analysis.label === "ai" && img.element) {
+            img.element.style.display = "none";
+            img.element.setAttribute("data-aislop-hidden", "1");
+          }
+        });
+      },
+      onOpenSettings: function () {
+        S.openOptions();
+      }
+    };
+  }
+
+  function onSettingsChanged(next) {
+    const previous = settings;
+    settings = next;
+    whitelist = Array.isArray(next.whitelist) ? next.whitelist : [];
+    if (!next.enabled || !next.sites || !next.sites[site]) {
+      active = false;
+      UI.removeAll();
+      return;
+    }
+    if (!active) {
+      active = true;
+      UI.injectPageStyles();
+      bindObserver();
+      startTimers();
+      resetPage();
+      scan();
+      return;
+    }
+    const whitelistChanged = JSON.stringify(previous && previous.whitelist || []) !== JSON.stringify(next.whitelist || []);
+    const needsRescan =
+      whitelistChanged ||
+      previous.sensitivity !== next.sensitivity ||
+      previous.detectBots !== next.detectBots ||
+      previous.detectImages !== next.detectImages ||
+      previous.enabled !== next.enabled;
+    if (needsRescan) {
+      resetPage();
+      scan();
+    } else {
+      UI.updateAll(next);
+    }
+  }
+
+  function checkUrl() {
+    if (location.href === lastUrl) return;
+    lastUrl = location.href;
+    resetPage();
+    scheduleScan();
+  }
+
+  function startTimers() {
+    if (timersStarted) return;
+    timersStarted = true;
+    setInterval(checkUrl, 1200);
+    setInterval(function () { scheduleScan(); }, 3500);
+  }
+
+  function bindObserver() {
+    if (observer) return;
+    observer = new MutationObserver(function () { scheduleScan(); });
+    observer.observe(document.documentElement || document.body, { childList: true, subtree: true });
+    window.addEventListener("scroll", U.throttle(function () { scheduleScan(); }, 800), { passive: true });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) scheduleScan();
+    });
+  }
+
+  function init() {
+    if (initialized) return;
+    initialized = true;
+    Promise.all([S.getSettings(), S.getAuthorHistory(), S.getPeerLabels(), S.getPeerSettings()]).then(function (values) {
+      const loaded = values[0];
+      settings = loaded;
+      whitelist = Array.isArray(loaded.whitelist) ? loaded.whitelist : [];
+      authorHistory = values[1] || {};
+      peerLabels = values[2] || {};
+      peerSettings = values[3] || { autoApply: true, shareFeedback: true };
+      S.onSettingsChanged(onSettingsChanged);
+      S.onPeerChanged(function (nextLabels, nextSettings) {
+        peerLabels = nextLabels || {};
+        peerSettings = nextSettings || peerSettings;
+        resetPage();
+        scan();
+      });
+      if (!loaded.enabled || !loaded.sites || !loaded.sites[site]) {
+        active = false;
+        log("disabled for site");
+        return;
+      }
+      active = true;
+      UI.injectPageStyles();
+      bindObserver();
+      startTimers();
+      scan();
+      log("initialized");
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init, { once: true });
+  } else {
+    init();
+  }
+})();

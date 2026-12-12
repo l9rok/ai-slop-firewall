@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>P2P crypto tests</title></head>
+<body>
+  <div id="status">running</div>
+  <div id="rows"></div>
+  <script src="../src/shared/crypto.js"></script>
+  <script>
+    (async function () {
+      const C = globalThis.AISlopCrypto;
+      const rows = document.getElementById("rows");
+      const results = [];
+      function check(name, condition, detail) {
+        results.push(!!condition);
+        const row = document.createElement("div");
+        row.textContent = (condition ? "PASS" : "FAIL") + " — " + name + (detail ? " :: " + detail : "");
+        row.style.color = condition ? "#22c55e" : "#f87171";
+        rows.appendChild(row);
+      }
+      try {
+        const identity = await C.generateIdentity("Test peer");
+        check("identity id", !!identity.id && identity.id.length === 16, identity.id);
+        const payload = { fingerprint: "abc123", site: "reddit", label: "ai", score: 88, ts: Date.now(), author: "u/test" };
+        const signature = await C.signPayload(identity, payload);
+        const valid = await C.verifyPayload(identity.publicKeyJwk, payload, signature);
+        check("signature valid", valid);
+        const tampered = Object.assign({}, payload, { label: "human" });
+        const invalid = await C.verifyPayload(identity.publicKeyJwk, tampered, signature);
+        check("tampered signature rejected", !invalid);
+
+        const peerCode = C.encodePeerCode(identity);
+        const decodedPeer = C.decodePeerCode(peerCode);
+        check("peer code roundtrip", decodedPeer.id === identity.id && decodedPeer.name === identity.name);
+
+        const bundle = {
+          format: "ai-slop-peer-bundle",
+          version: 1,
+          peer: { id: identity.id, name: identity.name, publicKeyJwk: identity.publicKeyJwk },
+          labels: [Object.assign({}, payload, { signature: signature })],
+          exportedAt: new Date().toISOString()
+        };
+        const bundleCode = C.encodeBundle(bundle);
+        const decodedBundle = C.decodeBundle(bundleCode);
+        check("bundle code roundtrip", decodedBundle.peer.id === identity.id && decodedBundle.labels.length === 1);
+
+        const payload2 = { fingerprint: "def456", site: "x", label: "human", score: 12, ts: Date.now(), author: "@test" };
+        const signature2 = await C.signPayload(identity, payload2);
+        check("second signature", await C.verifyPayload(identity.publicKeyJwk, payload2, signature2));
+      } catch (err) {
+        check("no exception", false, String(err && err.stack || err));
+      }
+      const passed = results.filter(Boolean).length;
+      const status = document.getElementById("status");
+      status.textContent = "PASS " + passed + " / " + results.length;
+      status.style.color = passed === results.length ? "#22c55e" : "#f87171";
+      document.body.setAttribute("data-status", passed === results.length ? "PASS" : "FAIL");
+      document.body.setAttribute("data-passed", String(passed));
+      document.body.setAttribute("data-total", String(results.length));
+      document.title = (passed === results.length ? "PASS " : "FAIL ") + passed + "/" + results.length;
+    })();
+  </script>
+</body>
+</html>

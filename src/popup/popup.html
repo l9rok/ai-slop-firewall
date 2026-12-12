@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="head">
+      <div class="brand">
+        <img src="../assets/icons/icon48.png" alt="" width="34" height="34">
+        <div>
+          <div class="title">AI-Slop Firewall</div>
+          <div class="sub" data-i18n="tagline">Адблок для AI-мусора</div>
+        </div>
+      </div>
+      <label class="switch" title="On/off">
+        <input id="enabled" type="checkbox">
+        <span></span>
+      </label>
+    </header>
+
+    <div id="siteStatus" class="site-status"></div>
+
+    <section class="stats">
+      <div class="stat"><b id="statScanned">0</b><span data-i18n="popupScanned">Проверено</span></div>
+      <div class="stat ai"><b id="statAi">0</b><span data-i18n="popupAi">AI-постов</span></div>
+      <div class="stat human"><b id="statHuman">0</b><span data-i18n="popupHuman">Людей</span></div>
+      <div class="stat"><b id="statUnknown">0</b><span data-i18n="popupUnknown">Неизвестно</span></div>
+      <div class="stat bot"><b id="statBots">0</b><span data-i18n="popupBots">Ботов</span></div>
+      <div class="stat"><b id="statImages">0</b><span data-i18n="popupImages">AI-картинок</span></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title" data-i18n="popupQuick">Быстрые настройки</div>
+      <div class="row">
+        <label for="sensitivity" data-i18n="popupSensitivity">Чувствительность</label>
+        <span id="sensValue" class="value">60</span>
+      </div>
+      <input id="sensitivity" type="range" min="0" max="100" step="5" value="60">
+      <div class="row">
+        <label for="action" data-i18n="popupAction">Действие</label>
+      </div>
+      <select id="action">
+        <option value="label" data-i18n="popupActionLabel">Только метка</option>
+        <option value="blur" data-i18n="popupActionBlur">Метка + блюр</option>
+        <option value="collapse" data-i18n="popupActionCollapse">Сворачивать</option>
+        <option value="hide" data-i18n="popupActionHide">Скрывать</option>
+      </select>
+
+      <div class="display-block">
+        <div class="panel-title" data-i18n="popupDisplay">Отображение</div>
+        <label class="check-row">
+          <input id="showReasons" type="checkbox">
+          <span><b data-i18n="popupShowReasons">Аргументация</b><small data-i18n="popupReasonsHint">Причины AI / человек / бот</small></span>
+        </label>
+        <label class="check-row">
+          <input id="showDeep" type="checkbox">
+          <span><b data-i18n="popupShowDeep">Глубокий разбор</b><small data-i18n="popupDeepHint">Профиль, категории, предложения</small></span>
+        </label>
+      </div>
+
+      <div class="toggles">
+        <label><input id="detectBots" type="checkbox"><span data-i18n="popupBotsToggle">Определять ботов</span></label>
+        <label><input id="detectImages" type="checkbox"><span data-i18n="popupImagesToggle">Проверять картинки</span></label>
+      </div>
+    </section>
+
+    <div class="buttons">
+      <button id="openOptions" class="primary" data-i18n="popupOptions">Все настройки</button>
+      <button id="openDemo" data-i18n="popupDemo">Открыть демо</button>
+      <button id="openPeer" data-i18n="popupPeer">P2P-синхронизация</button>
+      <button id="resetStats" class="ghost" data-i18n="popupReset">Сбросить статистику</button>
+    </div>
+
+    <footer>
+      <span data-i18n="popupPrivacy">Локально · без отправки контента</span>
+      <div class="lang">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+dist/
+tools/data/
+tools/*.log
+tests/*.txt
+tests/edge-out.txt
+tests/edge-err.txt
+tests/demo-out.txt
+tests/demo-reddit.txt
+tests/last-run.html
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

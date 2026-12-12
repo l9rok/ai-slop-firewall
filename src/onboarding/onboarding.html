@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI-Slop Firewall — старт</title>
+  <link rel="icon" type="image/png" href="../assets/icons/icon32.png">
+  <link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <img src="../assets/icons/icon128.png" alt="" width="56" height="56">
+        <div>
+          <div class="title" data-i18n="onboardTitle">AI-Slop Firewall</div>
+          <div class="sub" data-i18n="tagline">Адблок для AI-мусора</div>
+        </div>
+      </div>
+      <div class="lang">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </header>
+
+    <div class="progress"><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+
+    <main>
+      <section class="step active" data-step="1">
+        <div class="hero-badge">AI</div>
+        <h1 data-i18n="onboardLead">Фильтр AI-мусора для лент и поиска. Локально, с объяснениями и белым списком.</h1>
+        <p class="lead" data-i18n="onboardStep1Text">Помечает посты, картинки, видео и аккаунты как «AI», «человек» или «неизвестно».</p>
+        <div class="cards">
+          <div class="mini"><b data-i18n="popupAi">AI-постов</b><span data-i18n="verdictAi">Вероятно, AI-текст</span></div>
+          <div class="mini green"><b data-i18n="popupHuman">Людей</b><span data-i18n="verdictHuman">Похоже на человека</span></div>
+          <div class="mini gray"><b data-i18n="popupUnknown">Неизвестно</b><span data-i18n="verdictUnknown">Недостаточно сигналов</span></div>
+        </div>
+      </section>
+
+      <section class="step" data-step="2">
+        <div class="hero-icon">⌁</div>
+        <h1 data-i18n="onboardStep2Title">Приватность</h1>
+        <p class="lead" data-i18n="onboardStep2Text">Текст и изображения не уходят на сервер. Модель работает в браузере. Статистика и фидбек хранятся локально.</p>
+        <ul class="bullets">
+          <li data-i18n="privacyPoint1">Не отправляем текст, изображения и историю на сервер.</li>
+          <li data-i18n="privacyPoint2">Не используем аккаунт и cookies платформ.</li>
+          <li data-i18n="privacyPoint3">Читаем только видимый DOM страницы.</li>
+        </ul>
+        <div class="note" data-i18n="privacyNote">Всё считается локально. Текст не отправляется на сервер.</div>
+      </section>
+
+      <section class="step" data-step="3">
+        <h1 data-i18n="onboardStep3Title">Настройте под себя</h1>
+        <p class="lead" data-i18n="onboardStep3Text">Выберите сайты, чувствительность и действие.</p>
+        <div class="sites">
+          <label class="check"><input type="checkbox" data-site="x" checked><span data-i18n="onboardSiteX">X / Twitter</span></label>
+          <label class="check"><input type="checkbox" data-site="reddit" checked><span data-i18n="onboardSiteReddit">Reddit</span></label>
+          <label class="check"><input type="checkbox" data-site="youtube" checked><span data-i18n="onboardSiteYoutube">YouTube</span></label>
+          <label class="check"><input type="checkbox" data-site="google" checked><span data-i18n="onboardSiteGoogle">Google</span></label>
+        </div>
+        <div class="field">
+          <div class="field-head"><label for="sensitivity" data-i18n="generalSensitivity">Чувствительность</label><span id="sensValue" class="accent">60</span></div>
+          <input id="sensitivity" type="range" min="0" max="100" step="5" value="60">
+        </div>
+        <div class="field">
+          <label for="action" data-i18n="onboardAction">Действие</label>
+          <select id="action">
+            <option value="label" data-i18n="popupActionLabel">Только метка</option>
+            <option value="blur" data-i18n="popupActionBlur">Метка + блюр</option>
+            <option value="collapse" data-i18n="popupActionCollapse">Сворачивать</option>
+            <option value="hide" data-i18n="popupActionHide">Скрывать</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="step" data-step="4">
+        <div class="done">✓</div>
+        <h1 data-i18n="onboardDone">Готово</h1>
+        <p class="lead" data-i18n="onboardLead">Фильтр уже работает на выбранных сайтах. Откройте ленту или демо-стенд.</p>
+        <div class="actions">
+          <button id="openDemo" class="primary" data-i18n="demoTitle">Демо-стенд</button>
+          <button id="openOptions" data-i18n="openSettings">Настройки</button>
+          <button id="closeTab" data-i18n="close">Закрыть</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="nav">
+      <button id="back" class="ghost" data-i18n="back">Назад</button>
+      <div class="spacer"></div>
+      <button id="next" class="primary" data-i18n="onboardStart">Начать</button>
+      <button id="demo" class="ghost" data-i18n="onboardDemo">Сначала демо</button>
+    </footer>
+  </div>
+
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/storage.js"></script>
+  <script src="onboarding.js"></script>
+</body>
+</html>
