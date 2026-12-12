@@ -205,6 +205,43 @@
         "twoSentence=" + (twoSentenceReason ? twoSentenceReason.side : "missing")
       );
 
+      const hardAiText = analyze("As an AI language model, I cannot provide personal opinions.");
+      const hardAiReason = hardAiText.reasons.filter(function (r) { return r.kind === "hard-ai"; })[0];
+      add(
+        "Explicit AI self-identification is high confidence",
+        "true",
+        String(hardAiText.label === "ai" && !!hardAiReason && hardAiText.score >= 0.9),
+        hardAiText.score,
+        "hard=" + (hardAiReason ? "yes" : "missing") + " label=" + hardAiText.label
+      );
+
+      const humanVoice = analyze("I think this feature is a bad idea. I have tried it twice and it broke both times. I don't want to use it again.");
+      add(
+        "First-person human voice stays human",
+        "human",
+        humanVoice.label,
+        humanVoice.score,
+        "reasons=" + humanVoice.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+      );
+
+      const humanUnable = analyze("I'm unable to understand why people buy luxury cars. I think it is a waste of money.");
+      add(
+        "Human “unable to understand” is not an AI refusal",
+        "human",
+        humanUnable.label,
+        humanUnable.score,
+        "reasons=" + humanUnable.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+      );
+
+      const aiEssay = analyze("It is important to note that the proposed solution may not necessarily address the root causes. Furthermore, it is therefore essential to consider the broader context.");
+      add(
+        "AI essay phrases raise confidence",
+        "ai",
+        aiEssay.label,
+        aiEssay.score,
+        "reasons=" + aiEssay.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+      );
+
       const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];
       const probsOk = probs.every(function (p) { return Number.isFinite(p) && p >= 0 && p <= 1; });
       add("Base probabilities finite", "true", String(probsOk), null, JSON.stringify(enAi.base));

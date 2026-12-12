@@ -9,5 +9,6 @@ tests/demo-reddit.txt
 tests/last-run.html
 __pycache__/
 *.pyc
+*.local.html
 .DS_Store
 Thumbs.db

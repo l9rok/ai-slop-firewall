@@ -146,6 +146,7 @@
 
   const AI_PHRASES = L.aiPhrases.en.concat(L.aiPhrases.ru);
   const AI_WORDS = L.aiWords.en.concat(L.aiWords.ru);
+  const HARD_AI_PHRASES = (L.hardAiPhrases && L.hardAiPhrases.en || []).concat(L.hardAiPhrases && L.hardAiPhrases.ru || []);
   const HUMAN_PHRASES = L.humanPhrases.en.concat(L.humanPhrases.ru);
   const HUMAN_WORDS = L.humanWords.en.concat(L.humanWords.ru);
   const FIRST_PERSON = new Set(L.firstPerson.en.concat(L.firstPerson.ru));
@@ -263,11 +264,13 @@
     const lower = words.map(function (w) { return w.toLowerCase().replace(/ё/g, "е"); });
     const aiPhrases = phraseHits(text, AI_PHRASES);
     const aiWords = wordHits(lower, AI_WORDS);
+    const hardAiPhrases = phraseHits(text, HARD_AI_PHRASES);
     const humanPhrases = phraseHits(text, HUMAN_PHRASES);
     const humanWords = wordHits(lower, HUMAN_WORDS);
     return {
       aiPhrases: aiPhrases.matched,
       aiWords: Array.from(new Set(aiWords.matched)),
+      hardAiPhrases: hardAiPhrases.matched,
       humanPhrases: humanPhrases.matched,
       humanWords: Array.from(new Set(humanWords.matched)),
       aiCount: aiPhrases.total + aiWords.total,

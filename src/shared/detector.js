@@ -190,6 +190,7 @@
         kind: "rule",
         side: "ai",
         weight: Math.min(0.9, 0.25 + aiPhrases.length * 0.12),
+        evidenceCount: aiPhrases.length,
         label: msg(
           "AI-клише: «" + aiPhrases.slice(0, 2).join("», «") + "»",
           "AI clichés: “" + aiPhrases.slice(0, 2).join("”, “") + "”"
@@ -202,6 +203,7 @@
         kind: "rule",
         side: "ai",
         weight: Math.min(0.75, 0.2 + aiWords.length * 0.08),
+        evidenceCount: aiWords.length,
         label: msg(
           "Слова-маркеры: " + aiWords.slice(0, 3).join(", "),
           "Marker words: " + aiWords.slice(0, 3).join(", ")
@@ -214,6 +216,7 @@
         kind: "rule",
         side: "human",
         weight: Math.min(0.8, 0.25 + humanPhrases.length * 0.15),
+        evidenceCount: humanPhrases.length,
         label: msg(
           "Живая речь: «" + humanPhrases.join("», «") + "»",
           "Casual speech: “" + humanPhrases.join("”, “") + "”"
@@ -226,6 +229,7 @@
         kind: "rule",
         side: "human",
         weight: Math.min(0.8, 0.2 + humanWords.length * 0.08),
+        evidenceCount: humanWords.length,
         label: msg(
           "Разговорные маркеры: " + humanWords.slice(0, 4).join(", "),
           "Casual markers: " + humanWords.slice(0, 4).join(", ")
@@ -510,7 +514,9 @@
 
   function evidencePoint(reason) {
     // Style features are model-internal nudges, so they weigh half a point.
-    // Explicit rule/account/video/image signals weigh a full point.
+    // Rule reasons weigh by the number of distinct matches they bundle.
+    if (reason.kind === "hard-ai") return 3;
+    if (reason.kind === "rule") return Math.max(1, Math.min(4, reason.evidenceCount || 1));
     return reason.kind === "style" || reason.kind === "word" ? 0.5 : 1;
   }
 
@@ -780,6 +786,7 @@
     const wordCount = words.length;
     const base = baseProbabilities(text);
     const signals = F.lexiconSignals(text);
+    const hardAi = signals.hardAiPhrases.length > 0;
     const bot = settings.detectBots === false ? { score: 0, label: "unknown", reasons: [] } : analyzeBot(data.authorMeta, displayText);
     const account = buildAccount(data.authorMeta, bot, data.trusted);
     let score = metaProbability(base);
@@ -787,8 +794,10 @@
 
     // Rule layer: only nudges the uncertain middle band. It does not override
     // confident model decisions, and every signal is shown in the panel.
-    if (score >= 0.42 && score <= 0.72) {
-      const strongAi = signals.aiPhrases.length >= 3 || (signals.aiPhrases.length >= 2 && signals.aiWords.length >= 3);
+    if (score <= 0.72) {
+      const strongAi = signals.aiPhrases.length >= 3 ||
+        (signals.aiPhrases.length >= 2 && signals.aiWords.length >= 2) ||
+        (signals.aiPhrases.length >= 1 && signals.aiWords.length >= 3);
       const strongHuman = signals.humanPhrases.length >= 1 && signals.humanCount >= 3;
       if (strongAi && !strongHuman) score = Math.max(score, 0.68);
       else if (strongHuman && !strongAi) score = Math.min(score, 0.32);
@@ -800,14 +809,27 @@
     if (settings.detectBots !== false && account.available) {
       score = U.clamp(score + (0.5 - account.trust) * 0.12, 0.01, 0.99);
     }
+    if (hardAi) score = Math.max(score, 0.92);
     const punctuation = data.video ? null : singleSentencePunctuation(text, wordCount);
     if (punctuation) score = U.clamp(score + punctuation.delta, 0.01, 0.99);
     score = U.clamp(score, 0.01, 0.99);
 
     const thr = thresholds(settings);
     let label = wordCount < 3 ? "unknown" : labelForScore(score, thr);
+    if (hardAi) label = "ai";
     const reasons = [];
 
+    if (hardAi) {
+      reasons.push({
+        kind: "hard-ai",
+        side: "ai",
+        weight: 1,
+        label: msg(
+          "Явная AI-самоидентификация или отказ: «" + U.truncate(signals.hardAiPhrases[0], 80) + "»",
+          "Explicit AI self-identification or refusal: “" + U.truncate(signals.hardAiPhrases[0], 80) + "”"
+        )
+      });
+    }
     if (wordCount < 6 && !data.video) {
       reasons.push({
         kind: "short",
@@ -866,7 +888,7 @@
 
     const evidence = buildEvidence(reasons, account, bot, video, images);
     let balanceSuppressed = false;
-    if (!trustSuppressed && label === "ai" && evidence.ai <= evidence.human) {
+    if (!trustSuppressed && !hardAi && label === "ai" && evidence.ai <= evidence.human) {
       balanceSuppressed = true;
       evidence.conflict = true;
       label = "unknown";
@@ -902,7 +924,7 @@
     }
 
     return {
-      version: "0.3.3",
+      version: "0.3.4",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

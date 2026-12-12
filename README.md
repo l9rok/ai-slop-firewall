@@ -18,7 +18,7 @@
 AI-Slop Firewall помечает контент в лентах и поиске:
 
 - **AI / человек / неизвестно** — вероятность и уверенность, а не «приговор».
-- **Причины** — AI-клише, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
+- **Причины** — AI-клише, AI-оговорки, живая речь, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
 - **Глубокий разбор** — видимый профиль текста, категории, согласие моделей и самые AI/человеческие предложения.
 - **Карточка аккаунта** — аватар, возраст, посты в ленте, доверие и локальная история; каждый блок можно скрыть в настройках.
 - **P2P-метки** — подписанные метки от доверенных пользователей без сервера.
@@ -38,13 +38,13 @@ AI-метка ставится только когда **признаков AI �
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.3):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.4):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.3/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.3/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.3/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 
@@ -131,12 +131,16 @@ Firefox-пакет собран, но вживую не тестировался
 
 | Проверка | Accuracy | ROC-AUC |
 |---|---:|---:|
-| Смешанный тест EN+RU | **76.5%** | **85.4%** |
-| English (HC3) | 95.7% | 99.6% |
-| Russian (CoAT) | 70.4% | 77.8% |
-| MAGE test, held-out | 65.0% | 70.5% |
+| Смешанный тест EN+RU | **76.6%** | **85.4%** |
+| English (HC3) | 95.6% | 99.6% |
+| Russian (CoAT) | 70.6% | 77.7% |
+| MAGE test, held-out | 64.9% | 70.5% |
 
 Это вероятностный детектор, а не «детектор лжи». Подробности — [`docs/METRICS.md`](docs/METRICS.md).
+
+### Веб-проверка
+
+Отдельно проверял 10 human + 10 AI из MAGE test / ChangeMyView. После правок — **20/20** на tuning-наборе и **18/20** на отдельном blind-наборе. На 200 CMV-текстах: **159/200**, human **95/100**, AI **64/100**, ложных AI-меток на человеческих текстах — **0**. Это development-проверка, не production-бенчмарк: [`docs/WEB_HOLDOUT.md`](docs/WEB_HOLDOUT.md).
 
 ---
 
@@ -201,7 +205,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 Затем:
 
-- `http://127.0.0.1:8765/tests/detector.test.html` — 26/26
+- `http://127.0.0.1:8765/tests/detector.test.html` — 30/30
 - `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer + видимый deep/аккаунт
 - `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
 - `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке
