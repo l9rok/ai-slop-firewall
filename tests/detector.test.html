@@ -177,6 +177,34 @@
         "ai=" + mixedEvidence.evidence.ai + " human=" + mixedEvidence.evidence.human + " suppressed=" + mixedEvidence.balanceSuppressed
       );
 
+      const singlePeriod = analyze("The meeting starts at nine in the morning.");
+      const singleNoPeriod = analyze("The meeting starts at nine in the morning");
+      const periodReason = singlePeriod.reasons.filter(function (r) { return r.kind === "punctuation"; })[0];
+      const noPeriodReason = singleNoPeriod.reasons.filter(function (r) { return r.kind === "punctuation"; })[0];
+      add(
+        "Single sentence with period adds AI signal",
+        "true",
+        String(!!periodReason && periodReason.side === "ai"),
+        singlePeriod.score,
+        "period=" + (periodReason ? periodReason.side : "missing") + " score=" + singlePeriod.score.toFixed(3)
+      );
+      add(
+        "Single sentence without period adds human signal",
+        "true",
+        String(!!noPeriodReason && noPeriodReason.side === "human"),
+        singleNoPeriod.score,
+        "noPeriod=" + (noPeriodReason ? noPeriodReason.side : "missing") + " score=" + singleNoPeriod.score.toFixed(3)
+      );
+      const twoSentences = analyze("The meeting starts at nine. Bring your notes.");
+      const twoSentenceReason = twoSentences.reasons.filter(function (r) { return r.kind === "punctuation"; })[0];
+      add(
+        "Two sentences do not trigger single-sentence rule",
+        "false",
+        String(!!twoSentenceReason),
+        twoSentences.score,
+        "twoSentence=" + (twoSentenceReason ? twoSentenceReason.side : "missing")
+      );
+
       const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];
       const probsOk = probs.every(function (p) { return Number.isFinite(p) && p >= 0 && p <= 1; });
       add("Base probabilities finite", "true", String(probsOk), null, JSON.stringify(enAi.base));

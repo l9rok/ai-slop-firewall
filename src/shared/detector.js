@@ -144,6 +144,44 @@
     return 0.5 + (score - 0.5) * U.clamp(factor, 0.35, 0.95);
   }
 
+  function singleSentencePunctuation(text, wordCount) {
+    if (wordCount < 3 || wordCount > 35) return null;
+    if (F.splitSentences(text).length !== 1) return null;
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return null;
+    const ending = trimmed.replace(/[\s"'”’»)]+$/u, "");
+    if (/[!?…]$/.test(ending)) return null;
+    if (/\.$/.test(ending) && !/\.{2,}$/u.test(ending)) {
+      return {
+        delta: 0.04,
+        reason: {
+          kind: "punctuation",
+          side: "ai",
+          weight: 0.35,
+          label: msg(
+            "Одиночное предложение с точкой в конце — типичный AI-паттерн",
+            "Single sentence ending with a period — common AI pattern"
+          )
+        }
+      };
+    }
+    if (!/[.!?…,;:]$/.test(ending)) {
+      return {
+        delta: -0.03,
+        reason: {
+          kind: "punctuation",
+          side: "human",
+          weight: 0.3,
+          label: msg(
+            "Одиночное предложение без точки — живой human-паттерн",
+            "Single sentence without a final period — casual human pattern"
+          )
+        }
+      };
+    }
+    return null;
+  }
+
   function buildRuleReasons(signals, lang) {
     const reasons = [];
     const aiPhrases = U.unique(signals.aiPhrases).slice(0, 3);
@@ -762,6 +800,8 @@
     if (settings.detectBots !== false && account.available) {
       score = U.clamp(score + (0.5 - account.trust) * 0.12, 0.01, 0.99);
     }
+    const punctuation = data.video ? null : singleSentencePunctuation(text, wordCount);
+    if (punctuation) score = U.clamp(score + punctuation.delta, 0.01, 0.99);
     score = U.clamp(score, 0.01, 0.99);
 
     const thr = thresholds(settings);
@@ -776,6 +816,7 @@
         label: msg("Слишком короткий текст — уверенность снижена", "Text is too short — confidence reduced")
       });
     }
+    if (punctuation) reasons.push(punctuation.reason);
 
     reasons.push.apply(reasons, buildRuleReasons(signals, lang));
     reasons.push.apply(reasons, buildStyleReasons(base.styleContrib, lang));
@@ -861,7 +902,7 @@
     }
 
     return {
-      version: "0.3.2",
+      version: "0.3.3",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

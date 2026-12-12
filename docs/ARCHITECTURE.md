@@ -138,7 +138,8 @@ human_threshold = 1 - ai_threshold
 
 Дополнительно:
 - если trust аккаунта ≥ 0.60, AI-метка подавляется (`trustSuppressed`);
-- AI-метка остаётся только если `evidence.ai > evidence.human`; иначе `label=unknown`, score ≤ 0.5, `balanceSuppressed=true`. Счётчик признаков показывается в панели; явные rule/account/video/image-сигналы весят 1, стилевые — 0.5.
+- AI-метка остаётся только если `evidence.ai > evidence.human`; иначе `label=unknown`, score ≤ 0.5, `balanceSuppressed=true`. Счётчик признаков показывается в панели; явные rule/account/video/image-сигналы весят 1, стилевые — 0.5;
+- для одного предложения длиной 3–35 слов точка в конце добавляет AI-сигнал, отсутствие точки — human-сигнал. Это эвристика соцсетей, не абсолютное правило.
 
 ### Боты
 
