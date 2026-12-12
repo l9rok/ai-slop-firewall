@@ -2,281 +2,236 @@
 
 **Адблок для AI-мусора.** Локальный фильтр AI-текста, картинок, видео и ботов для X/Twitter, Reddit, YouTube и Google Search.
 
-> MVP-концепт. Детектор вероятностный: он показывает «AI», «человек» или «неизвестно», причины и уверенность, а не выдаёт приговор. По умолчанию ничего не скрывает — только помечает.
+[![Release](https://img.shields.io/github/v/release/l9rok/ai-slop-firewall?label=release)](https://github.com/l9rok/ai-slop-firewall/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platform-Chromium%20%7C%20Firefox%20%7C%20Opera-blue.svg)](#установка)
 
-- **Демо-стенд:** [`src/demo/index.html`](src/demo/index.html) или `demo.cmd`
-- **Лендинг:** [`landing/index.html`](landing/index.html)
-- **Метрики модели:** [`docs/METRICS.md`](docs/METRICS.md)
-- **Приватность:** [`docs/PRIVACY.md`](docs/PRIVACY.md)
-- **Архитектура:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
-- **Питч:** [`docs/PITCH.md`](docs/PITCH.md)
+![Демо-стенд AI-Slop Firewall](docs/screenshots/demo-feed.jpeg)
 
-## Быстрый старт
+---
 
-### 1. Демо без установки
+## Что это
+
+AI-Slop Firewall помечает контент в лентах и поиске:
+
+- **AI / человек / неизвестно** — вероятность и уверенность, а не «приговор».
+- **Причины** — AI-клише, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
+- **Глубокий разбор** — профиль текста, категории, согласие моделей и самые AI/человеческие предложения.
+- **P2P-метки** — подписанные метки от доверенных пользователей без сервера.
+- **Локально** — текст и изображения не покидают браузер.
+
+По умолчанию расширение **ничего не скрывает**: только ставит метку. Блюр, сворачивание и скрытие включаются в настройках.
+
+**Демо без установки:** [`src/demo/index.html`](src/demo/index.html) или `demo.cmd` → `http://127.0.0.1:8765/src/demo/index.html`.
+
+---
+
+## Скачать
+
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.2.0):
+
+| Браузер | Файл |
+|---|---|
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-firefox.zip) |
+
+Скачать весь код:
 
 ```bat
-D:\ii\ai-slop-firewall\demo.cmd
+git clone https://github.com/l9rok/ai-slop-firewall.git
 ```
 
-Откроется `http://127.0.0.1:8765/src/demo/index.html`. Демо работает и без сервера: можно открыть `src/demo/index.html` напрямую (localStorage на `file://` может не сохраняться).
+---
 
-В демо:
-- четыре вкладки — X, Reddit, YouTube, Google;
-- метки AI / человек / бот / неизвестно;
-- клик по метке открывает панель с причинами;
-- ползунок чувствительности, действия (метка / блюр / сворачивание / скрытие), белый список;
-- кнопки «Это человек / Это AI» сохраняют фидбек локально.
+## Установка
 
-### 2. Установка расширения
+> Расширение ставится как **unpacked** (распакованное). Это нормально для MVP: так работают локальные сборки без магазина.
 
-Собрать пакеты:
+### Opera / Opera GX
 
-```bat
-D:\ii\.venv\Scripts\python.exe tools\build.py
-```
+1. Скачай `ai-slop-firewall-opera.zip` и распакуй в папку.
+2. Открой `opera://extensions`.
+3. Включи **«Режим разработчика»**.
+4. Нажми **«Загрузить распакованное расширение»** и выбери папку с `manifest.json`.
+5. Закрепи **AI-Slop Firewall** на панели и нажми на иконку.
 
-Получится:
+Из исходников: `install-opera.cmd` соберёт пакет, откроет папку и страницу расширений.
 
-```text
-dist/
-  chrome/                  ← распакованное расширение для Edge/Chrome
-  firefox/                 ← распакованное расширение для Firefox
-  opera/                   ← распакованное расширение для Opera / Opera GX
-  ai-slop-firewall-chrome.zip
-  ai-slop-firewall-firefox.zip
-  ai-slop-firewall-opera.zip
-  README.txt
-```
+### Chrome / Edge
 
-**Edge / Chrome**
+1. Скачай `ai-slop-firewall-chrome.zip` и распакуй.
+2. Открой `chrome://extensions` или `edge://extensions`.
+3. Включи **Developer mode**.
+4. **Load unpacked** → выбери папку с `manifest.json`.
+5. Закрепи расширение и открой X, Reddit, YouTube или Google.
 
-1. Откройте `edge://extensions` или `chrome://extensions`.
-2. Включите «Режим разработчика».
-3. «Загрузить распакованное» → `dist/chrome`.
-4. Откройте X, Reddit, YouTube или Google Search.
+### Firefox
 
-**Firefox**
+1. Скачай `ai-slop-firewall-firefox.zip` и распакуй.
+2. Открой `about:debugging`.
+3. **This Firefox → Load Temporary Add-on**.
+4. Выбери `manifest.json` из распакованной папки.
 
-1. Откройте `about:debugging`.
-2. «This Firefox» → «Load Temporary Add-on».
-3. Выберите `dist/firefox/manifest.json`.
+Firefox-пакет собран, но вживую не тестировался. Opera GX и Edge — Chromium MV3.
 
-**Opera / Opera GX**
+---
 
-1. Запустите `install-opera.cmd` — он соберёт пакет, откроет `dist/opera` и попробует открыть `opera://extensions`.
-2. Или вручную: `opera://extensions` → «Режим разработчика» → «Загрузить распакованное расширение» → `dist/opera`.
-3. Закрепите **AI-Slop Firewall** на панели и нажмите на иконку.
+## Как пользоваться
 
-На этой машине есть **Opera GX** и **Edge**; Chrome и Firefox не установлены. Chrome-пакет совместим с Chromium, Opera-пакет собран из того же кода, Firefox-пакет собран, но вживую не протестирован.
+1. **Открой ленту** X, Reddit, YouTube или Google Search.
+2. На постах появятся метки: `AI 87%`, `Человек 78%`, `Бот`, `AI-видео`.
+3. **Нажми на метку** — откроется панель:
+   - вердикт и уверенность;
+   - **Аккаунт** — возраст (если виден), verified, посты в ленте, дубли, bio, локальный фидбек;
+   - **Аргументация** — AI-клише, человеческие маркеры, ритм, повторы;
+   - **Глубокий разбор** — профиль, 6 категорий, согласие word/char/style, предложения;
+   - **Признаки бота / AI-видео / AI-картинки**;
+   - кнопки «Это человек / Это AI», белый список и «Скрыть/Показать».
+4. **Иконка расширения** — быстрые настройки:
+   - вкл/выкл фильтра;
+   - чувствительность;
+   - действие: метка / блюр / сворачивать / скрывать;
+   - **Аргументация** — показать/скрыть причины в панели;
+   - **Глубокий разбор** — показать/скрыть детальный блок;
+   - боты, картинки, статистика, P2P.
+5. **Белый список** — добавь автора в настройках, чтобы он не получал AI-метки.
+6. **P2P-синхронизация** — `Настройки → P2P-синхронизация`:
+   - передай свой peer code;
+   - добавь доверенных пиров;
+   - скачай bundle с подписанными метками;
+   - другой пользователь импортирует bundle — метки применятся автоматически.
 
-## Статус проверки (2026-12-11)
+---
 
-- `tests/detector.test.html`: **PASS 21/21** в Edge headless.
-- `tests/content-integration.html`: **PASS**, AI-пост → `ai`, человеческий → `human`, P2P-метка → `ai` + флаг peer, 3 бейджа.
-- `tests/reddit-adapter.test.html`: **PASS 8/8**, включая `shreddit-comment` (текст, автор, почтовый возраст, id).
-- `tests/youtube-adapter.test.html`: **PASS 5/5** — видео и канал сканируются, `ytd-comment-*` исключены.
-- `tests/peer.test.html`: **PASS 6/6** — ECDSA-подпись, проверка, peer code, bundle code.
-- P2P bundle export/import: **PASS** — 2 подписанные метки, trust, автоприменение.
-- Глубокий разбор проверен в демо: профиль (59 слов / 13 предложений / TTR 0.81 / CV 0.56), 6 категорий, согласие word/char/style и highlights предложений.
-- Собранное расширение `dist/chrome` загружено в Edge headless: content script отработал, AI-пост получил 98%, человеческий — 9%, бейджи вставлены.
-- Демо Reddit: 4 поста + 2 комментария; AI-комментарий — 99%, человеческий — 88%, бот-сигналы — 100%.
-- Реальный Reddit `r/SubSimulatorGPT2`: 25 GPT-2 комментариев, модель нашла 1 AI (68%), остальные human/unknown — ложных обвинений нет.
-- Демо: X / Reddit / YouTube / Google — все вкладки рендерятся и сканируются без JS-ошибок.
-- Попап, настройки и онбординг рендерятся; **живые селекторы X/Reddit/YouTube/Google вживую не проверялись** (нужны аккаунты и ручной тест).
+## Что проверяется
 
-## Что уже работает
-
-- **Текст:** гибрид word/char TF-IDF + 61 стилометрический признак + правила для AI-клише + глубокий разбор по предложениям.
-- **Reddit-комментарии:** `shreddit-comment` сканируются как отдельные элементы — с теми же метками, панелью и фидбеком, что и посты.
-- **Глубокий разбор:** профиль текста, 6 категорий (лексика / ритм / голос / повторы / модель / аккаунт), согласие word/char/style и самые AI/человеческие предложения.
-- **История аккаунта:** возраст (если виден), verified, посты в ленте, дубли, bio, стандартный аватар и локальный фидбек. Объём текста/абзацы больше не подаются как аргумент AI.
-- **P2P-метки:** подписанные bundle/код между доверенными пользователями, без сервера; импорт автоматически применяет метки.
-- **AI-видео:** disclosure, title/description, канал, транскрипт и превью; покадровый/аудио-анализ — roadmap.
-- **Три класса:** AI / человек / неизвестно. Порог сдвигается ползунком чувствительности.
-- **Объяснения:** топ сигналов, вероятность, разговорные маркеры, AI-клише, стилометрия.
-- **Боты:** возраст аккаунта, дефолтный аватар, числовой ник, bio, частота постов, дубли текста, verified.
-- **Картинки:** подписи, alt, URL, имена файлов, размеры, известные источники (Midjourney, DALL·E, Stable Diffusion). Честно пишет «неизвестно», если сигналов нет.
-- **Видео:** disclosure («Altered or synthetic content»), название/описание, канал.
-- **Белый список авторов** и локальный фидбек.
-- **Попап на иконке:** вкл/выкл, чувствительность, действие, аргументация, глубокий разбор, боты и картинки.
-- **Настройки, онбординг, демо, лендинг.**
-- **Приватность:** контент не покидает браузер; opt-in очередь агрегатов не содержит текста и никуда не уходит.
-
-## P2P без серверов
-
-В расширении есть **P2P-синхронизация меток**:
-
-1. Откройте **Настройки → P2P-синхронизация** (или кнопку в попапе).
-2. Передайте свой **peer code** человеку, которому доверяете.
-3. Нажмите **«Скачать bundle»** — это JSON с вашими метками «Это AI / Это человек», подписанный ECDSA P-256.
-4. Другой пользователь импортирует bundle и подтверждает доверие к пиру.
-5. Его расширение автоматически применит метки к постам с тем же отпечатком; в панели появится блок «Доверенный пир» и чип `P2P`.
-
-Это **не live-WebRTC**: без сервера и signaling обмен идёт файлом/кодом через любой мессенджер. Live WebRTC возможен только при ручном обмене offer/answer и часто требует STUN, поэтому вынесен в roadmap. Текст постов не передаётся — только fingerprint, сайт, класс, оценка и автор.
-
-## Поддерживаемые сайты
-
-| Сайт | Что сканируется | Статус |
+| Сайт | Что сканируется | Комментарии |
 |---|---|---|
-| X / Twitter | посты в ленте, изображения, видео | селекторы best-effort |
-| Reddit | посты и комментарии (new Reddit) | селекторы best-effort |
-| YouTube | видео и канал-издатель; комментарии **не сканируются** | селекторы best-effort |
-| Google Search | органические результаты | селекторы best-effort |
-| Демо-стенд | локальные карточки | стабильно |
+| X / Twitter | посты, изображения, видео | да |
+| Reddit | посты и комментарии (new Reddit) | да |
+| YouTube | **видео и канал-издатель** | **нет** |
+| Google Search | органические результаты | — |
+| Демо-стенд | локальные карточки | — |
 
-DOM-селекторы платформ могут сломаться после редизайна. Демо-стенд от них не зависит. Для живых сайтов используйте аккаунты и проверяйте вручную; в консоли можно включить `localStorage.aislop_debug = "1"` и смотреть логи.
+На YouTube комментарии намеренно исключены: проверяются только видео (disclosure, название, описание, канал, транскрипт, превью) и аккаунт канала.
 
-## Как это устроено
-
-```text
-DOM страницы
-  → site adapter (X / Reddit / YouTube / Google / demo)
-  → normalize text
-  → word TF-IDF ─┐
-  → char TF-IDF ─┼→ meta-logistic → probability
-  → stylometry ──┘        │
-  → rules / bot / image / video signals
-  → badge + panel with reasons
-  → local stats / feedback / whitelist
-```
-
-Модель обучена на:
-
-- **HC3** — английские ответы Reddit/ELI5 и ChatGPT, CC-BY-SA-4.0;
-- **CoAT** — русские человеческие и сгенерированные тексты, Apache-2.0;
-- **MAGE train** — английские тексты разных доменов, Apache-2.0.
-
-Подробности и честные метрики — в [`docs/METRICS.md`](docs/METRICS.md).
-
-### Метрики (кратко)
+### Метрики модели
 
 | Проверка | Accuracy | ROC-AUC |
 |---|---:|---:|
-| Смешанный тест (EN+RU) | **0.765** | **0.854** |
-| English (HC3) | 0.957 | 0.996 |
-| Russian (CoAT) | 0.704 | 0.778 |
-| MAGE test, held-out | 0.650 | 0.705 |
+| Смешанный тест EN+RU | **76.5%** | **85.4%** |
+| English (HC3) | 95.7% | 99.6% |
+| Russian (CoAT) | 70.4% | 77.8% |
+| MAGE test, held-out | 65.0% | 70.5% |
 
-Это не production-детектор. Ложные срабатывания неизбежны; поэтому есть «неизвестно», объяснения, белый список и режим «только метка».
+Это вероятностный детектор, а не «детектор лжи». Подробности — [`docs/METRICS.md`](docs/METRICS.md).
+
+---
+
+## Приватность
+
+- Контент анализируется **локально**; текст и изображения не отправляются на сервер.
+- Нет API платформ, cookies и аккаунта.
+- Настройки, статистика, фидбек и история авторов — в `chrome.storage.local`.
+- P2P передаёт только `fingerprint`, сайт, класс, оценку и автора; **не текст**. Bundle подписан ECDSA.
+- Подробнее — [`docs/PRIVACY.md`](docs/PRIVACY.md).
+
+---
+
+## Ограничения
+
+- Детектор ошибается, особенно на коротких постах, иронии и формальном человеческом тексте.
+- **Объём текста и число абзацев не используются как аргумент AI** — только справочная строка.
+- Возраст аккаунта часто недоступен в ленте; расширение честно пишет «неизвестен» и не подменяет его возрастом поста.
+- P2P в MVP — подписанные bundle/код, не live-WebRTC. Импорт автоматический, передача вручную.
+- Видео анализируется по метаданным/тексту/транскрипту/превью; покадрового и аудио-анализа пока нет.
+- DOM-селекторы платформ могут сломаться после редизайна; демо-стенд не зависит от них.
+- Firefox-пакет собран, но вживую не тестировался.
+- Не используй метки для травли или автоматических обвинений авторов.
+
+---
 
 ## Разработка
-
-### Модель
-
-```bat
-D:\ii\.venv\Scripts\python.exe tools\train_model.py
-```
-
-Скрипт читает `tools/data/*.parquet|csv|jsonl` (HC3, CoAT, MAGE), обучает три базовые модели и мета-ансамбль, пишет:
-
-- `src/shared/model.js` — модель для браузера;
-- `tools/data/model.json` — та же модель в JSON;
-- `docs/METRICS.md` — отчёт.
-
-Данные не входят в runtime расширения. Для повторного обучения их нужно скачать заново (ссылки в шапке `tools/train_model.py`).
-
-### Лексикон
-
-`tools/lexicon.json` — единый источник AI-клише, человеческих маркеров, стоп-слов и ключевых слов для ботов/картинок/видео.
-
-```bat
-D:\ii\.venv\Scripts\python.exe tools\gen_lexicon_js.py
-```
 
 ### Сборка
 
 ```bat
-D:\ii\.venv\Scripts\python.exe tools\build.py
+python tools\build.py
 ```
+
+Результат:
+
+```text
+dist/chrome
+dist/firefox
+dist/opera
+dist/*.zip
+```
+
+### Демо
+
+```bat
+demo.cmd
+```
+
+Или открой `src/demo/index.html` напрямую.
 
 ### Тесты
 
-Детектор в реальном браузере:
+Детектор и адаптеры в реальном браузере:
 
 ```bat
-D:\ii\.venv\Scripts\python.exe -m http.server 8765 --bind 127.0.0.1
+python -m http.server 8765 --bind 127.0.0.1
 ```
 
-Затем откройте `http://127.0.0.1:8765/tests/detector.test.html` или выполните:
+Затем:
 
-```powershell
-& "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --headless --disable-gpu --dump-dom "http://127.0.0.1:8765/tests/detector.test.html" | Select-String "data-status"
+- `http://127.0.0.1:8765/tests/detector.test.html` — 21/21
+- `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer
+- `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
+- `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 5/5, комментарии исключены
+- `http://127.0.0.1:8765/tests/peer.test.html` — 6/6, ECDSA-подписи
+
+### Модель
+
+Готовая модель лежит в [`src/shared/model.js`](src/shared/model.js). Переобучение:
+
+```bat
+python tools\train_model.py
 ```
 
-Ожидается `PASS 21/21`.
+Нужны датасеты HC3/CoAT/MAGE и Python-зависимости (`scikit-learn`, `pandas`, `pyarrow`). Данные не входят в репозиторий; ссылки — в шапке `train_model.py` и [`NOTICE.md`](NOTICE.md).
 
-Страницы demo / popup / options / onboarding также можно открыть через локальный сервер для проверки вёрстки и JS.
-
-## Структура проекта
+### Структура
 
 ```text
-ai-slop-firewall/
-  src/
-    manifest.chrome.json
-    manifest.firefox.json
-    shared/          модель, лексикон, признаки, детектор, UI, storage, i18n
-    content/         адаптеры сайтов и content script
-    background/      service worker / background page
-    popup/           попап
-    options/         настройки
-    onboarding/      первый запуск
-    demo/            интерактивный стенд
-    assets/icons/
-  landing/           лендинг
-  tools/             обучение, лексикон, сборка, иконки
-  tests/             browser-тесты и отладочные страницы
-  docs/              метрики, приватность, архитектура, питч
-  dist/              собранные пакеты
+src/
+  manifest.*.json      Chrome / Firefox / Opera
+  shared/              модель, признаки, детектор, UI, storage, i18n, crypto
+  content/             адаптеры X/Reddit/YouTube/Google и content script
+  background/          service worker / background page
+  popup/               быстрые настройки на иконке
+  options/             полные настройки
+  onboarding/          первый запуск
+  peer/                P2P-синхронизация меток
+  demo/                интерактивный стенд
+landing/               лендинг
+tools/                 сборка, лексикон, обучение, иконки
+tests/                 browser-тесты
+docs/                  метрики, приватность, архитектура, питч
 ```
 
-## Приватность
-
-- Контент анализируется локально; текст и изображения не отправляются на сервер.
-- Нет API платформ, cookies и аккаунта.
-- Настройки, статистика и фидбек — в `chrome.storage.local` (в демо — `localStorage`).
-- Opt-in в MVP только складывает агрегаты в локальную очередь; сети нет.
-- Подробнее: [`docs/PRIVACY.md`](docs/PRIVACY.md).
-
-## Ограничения
-
-- Детектор ошибается, особенно на коротких постах, иронии, техническом/формальном человеческом тексте.
-- Модель обучена на корпусах, а не на живых лентах; доменный сдвиг реален.
-- Объём текста и число абзацев больше не показываются как аргументы AI; они только справочные. Возраст аккаунта часто недоступен в ленте — расширение честно пишет «неизвестен» и не подменяет его возрастом поста.
-- P2P в MVP — подписанные bundle/код, не live-соединение. Импорт автоматический, передача — вручную.
-- Видео анализируется по disclosure, тексту, каналу, транскрипту и превью; покадрового/аудио-анализа пока нет. На YouTube сканируются только видео и канал-издатель — комментарии намеренно игнорируются.
-- Картинки анализируются по косвенным сигналам, а не визуальной моделью.
-- DOM-селекторы платформ хрупкие.
-- Firefox-пакет не протестирован вживую.
-- Нет платежей, сервера, краудсорс-синхронизации и API — это roadmap.
-- Не используйте метки для травли или автоматических обвинений авторов.
-
-## Бизнес-модель
-
-- **Free:** локальный MVP, 2 сайта, базовые метки.
-- **Pro:** $4.99/мес — все сайты, чувствительность, безлимитный whitelist, экспорт.
-- **Team / API:** от $99/мес — API для медиа и школ, командные списки, аудит.
-- **B2B:** лицензии платформам, медиа, образовательным продуктам.
-
-Подробнее — [`docs/PITCH.md`](docs/PITCH.md).
-
-## Roadmap
-
-1. Живые селекторы и ручное тестирование на X/Reddit/YouTube/Google.
-2. Визуальный детектор изображений (ONNX, локально).
-3. Синхронизация opt-in списков и подписанные краудсорс-листы.
-4. API `/v1/check` для медиа и школ.
-5. Firefox: подпись и постоянная установка.
-6. Telegram/VK/Instagram.
+---
 
 ## Лицензии и данные
 
-- Код — MIT (см. [`LICENSE`](LICENSE)).
-- HC3 — CC-BY-SA-4.0, авторы Hello-SimpleAI.
-- CoAT — Apache-2.0, RussianNLP.
-- MAGE — Apache-2.0, авторы MAGE.
-- Веса модели — производная от этих данных; при распространении сохраняйте атрибуцию и условия лицензий датасетов. См. [`NOTICE.md`](NOTICE.md).
+- Код — **MIT**, см. [`LICENSE`](LICENSE).
+- HC3 — CC-BY-SA-4.0, CoAT — Apache-2.0, MAGE — Apache-2.0.
+- Модель — производная от этих данных; атрибуция и условия — в [`NOTICE.md`](NOTICE.md).
+
+---
 
 ## English summary
 
-AI-Slop Firewall is a local, explainable AI-content filter for X, Reddit, YouTube and Google. It labels text, images, videos and bot-like accounts as AI, human or unknown, shows reasons and confidence, and never uploads page content. The MVP includes a Chromium/Firefox extension, an interactive demo, a landing page, a trained lightweight model and honest evaluation metrics. It is a probabilistic tool, not an accusation engine.
+AI-Slop Firewall is a local, explainable AI-content filter for X, Reddit, YouTube and Google. It labels text, images, videos and bot-like accounts as AI, human or unknown, shows reasons and confidence, and never uploads page content. The MVP includes a Chromium/Firefox/Opera extension, an interactive demo, a landing page, a trained lightweight model and honest evaluation metrics. It is a probabilistic tool, not an accusation engine.
