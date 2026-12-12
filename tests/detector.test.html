@@ -166,6 +166,17 @@
         "accountTrust=" + (trusted.account ? trusted.account.trust : "missing") + " label=" + trusted.label
       );
 
+      const mixedEvidence = analyze(
+        "In today's fast-paced world, it's important to note that AI can help. lol idk man, tbh i just use it for memes, gonna try again tomorrow. wtf, it broke again. ну хз, короче, фигня какая-то, забил."
+      );
+      add(
+        "AI signals must outweigh human signals",
+        "unknown",
+        mixedEvidence.label,
+        mixedEvidence.score,
+        "ai=" + mixedEvidence.evidence.ai + " human=" + mixedEvidence.evidence.human + " suppressed=" + mixedEvidence.balanceSuppressed
+      );
+
       const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];
       const probsOk = probs.every(function (p) { return Number.isFinite(p) && p >= 0 && p <= 1; });
       add("Base probabilities finite", "true", String(probsOk), null, JSON.stringify(enAi.base));

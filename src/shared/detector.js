@@ -467,6 +467,39 @@
     };
   }
 
+  function evidencePoint(reason) {
+    // Style features are model-internal nudges, so they weigh half a point.
+    // Explicit rule/account/video/image signals weigh a full point.
+    return reason.kind === "style" || reason.kind === "word" ? 0.5 : 1;
+  }
+
+  function roundEvidence(value) {
+    return Math.round(value * 10) / 10;
+  }
+
+  function buildEvidence(reasons, account, bot, video, images) {
+    let ai = 0;
+    let human = 0;
+    (reasons || []).forEach(function (reason) {
+      if (reason.side === "ai" && reason.kind !== "short") ai += evidencePoint(reason);
+      else if (reason.side === "human") human += evidencePoint(reason);
+    });
+    if (account) {
+      (account.reasons || []).forEach(function (reason) {
+        if (reason.side === "ai") ai++;
+        else if (reason.side === "human") human++;
+      });
+      if (account.label === "trusted") human += 2;
+      else if (account.label === "suspicious") ai += 2;
+    }
+    if (bot && bot.label === "bot") ai += 2;
+    if (video && video.analysis && video.analysis.label === "ai" && !video.analysis.suppressed) ai += 2;
+    (images || []).forEach(function (img) {
+      if (img.analysis && img.analysis.label === "ai") ai++;
+    });
+    return { ai: roundEvidence(ai), human: roundEvidence(human), conflict: false };
+  }
+
   function analyzeImage(image, postText) {
     const img = image || {};
     const reasons = [];
@@ -787,6 +820,24 @@
       });
     }
 
+    const evidence = buildEvidence(reasons, account, bot, video, images);
+    let balanceSuppressed = false;
+    if (!trustSuppressed && label === "ai" && evidence.ai <= evidence.human) {
+      balanceSuppressed = true;
+      evidence.conflict = true;
+      label = "unknown";
+      score = Math.min(score, 0.5);
+      reasons.unshift({
+        kind: "balance",
+        side: "unknown",
+        weight: 1,
+        label: msg(
+          "Признаки AI: " + roundEvidence(evidence.ai) + ", человека: " + roundEvidence(evidence.human) + " — AI-метка снижена",
+          "AI signals: " + roundEvidence(evidence.ai) + ", human signals: " + roundEvidence(evidence.human) + " — AI label reduced"
+        )
+      });
+    }
+
     const confidence = label === "ai" ? score : label === "human" ? 1 - score : 0;
     let summary = {
       ai: msg("Вероятно, AI-текст", "Likely AI-generated text"),
@@ -799,10 +850,15 @@
         "Аккаунт доверенный — AI-метка подавлена",
         "Trusted account — AI label suppressed"
       );
+    } else if (balanceSuppressed) {
+      summary = msg(
+        "Смешанные признаки — AI-метка снижена",
+        "Mixed signals — AI label reduced"
+      );
     }
 
     return {
-      version: "0.3.0",
+      version: "0.3.1",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,
@@ -812,6 +868,8 @@
       thresholds: thr,
       summary: summary,
       trustSuppressed: trustSuppressed,
+      balanceSuppressed: balanceSuppressed,
+      evidence: evidence,
       reasons: reasons.slice(0, 7),
       signals: signals,
       base: { word: base.word, char: base.char, style: base.style },

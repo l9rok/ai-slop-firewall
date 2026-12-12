@@ -132,6 +132,10 @@
       font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
       color: #8b98a9; margin-bottom: 3px;
     }
+    .evidence-line { margin: 6px 0 2px; font-size: 10px; color: #94a3b8; }
+    .evidence-line.ai { color: #fdba74; }
+    .evidence-line.human { color: #86efac; }
+    .evidence-line.trusted { color: #86efac; }
     .account-head { display: flex; align-items: center; gap: 8px; margin: 5px 0 4px; color: #94a3b8; font-size: 10px; }
     .account-head b { color: #e5e7eb; font-size: 10.5px; }
     .account-bar { height: 6px; flex: 1; border-radius: 999px; background: #252b35; overflow: hidden; }
@@ -418,6 +422,14 @@
     const deepHtml = showDeep ? renderDeep(entry) : "";
     const accountHtml = renderAccount(entry);
     const peerHtml = renderPeer(entry);
+    const evidence = result.evidence;
+    const evidenceClass = result.trustSuppressed ? "trusted" : evidence && evidence.ai > evidence.human ? "ai" : "human";
+    const evidenceSuffix = result.trustSuppressed
+      ? t(entry, "evidenceSuppressed")
+      : evidence && evidence.conflict ? t(entry, "evidenceReduced") : "";
+    const evidenceHtml = evidence
+      ? `<div class="evidence-line ${evidenceClass}">${U.escapeHtml(I.t("evidenceLine", lang, { ai: evidence.ai, human: evidence.human }))}${U.escapeHtml(evidenceSuffix)}</div>`
+      : "";
 
     const feedbackHtml = entry.feedback
       ? `<div class="thank">${U.escapeHtml(t(entry, "feedbackThanks"))}</div>`
@@ -454,6 +466,7 @@
           <span class="bar"><span style="width:${scorePct}%;background:${color}"></span></span>
           <span class="score-value" style="color:${color}">${scorePct}%</span>
         </div>`}
+        ${evidenceHtml}
         ${accountHtml}
         ${peerHtml}
         ${aiReasons.length ? section(t(entry, "aiSignals"), reasonList(aiReasons, "ai", lang)) : ""}

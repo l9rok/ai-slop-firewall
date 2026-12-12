@@ -25,6 +25,8 @@ AI-Slop Firewall помечает контент в лентах и поиске
 
 Если **доверие аккаунта ≥ 60%**, AI-метка подавляется: показывается «Доверенный», а не «AI». Это защита от ложных обвинений старых/верифицированных авторов.
 
+AI-метка ставится только когда **признаков AI больше, чем признаков человека**. Если баланс равен или human-сигналов больше, уверенность снижается до «неизвестно», а в панели показывается счётчик признаков.
+
 По умолчанию расширение **ничего не скрывает**: только ставит метку. Блюр, сворачивание и скрытие включаются в настройках.
 
 **Демо без установки:** [`src/demo/index.html`](src/demo/index.html) или `demo.cmd` → `http://127.0.0.1:8765/src/demo/index.html`.
@@ -33,13 +35,13 @@ AI-Slop Firewall помечает контент в лентах и поиске
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.0):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.1):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.1/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.1/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.1/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 
@@ -152,6 +154,7 @@ Firefox-пакет собран, но вживую не тестировался
 - P2P в MVP — подписанные bundle/код, не live-WebRTC. Импорт автоматический, передача вручную.
 - На YouTube название видео не оценивается; обложка анализируется по метаданным/контексту, без визуальной модели. Покадровый и аудио-анализ — roadmap.
 - Правило «доверие ≥ 60% подавляет AI» — сознательный компромисс: доверенный автор всё ещё может публиковать AI-контент.
+- Баланс признаков — эвристический счётчик видимых сигналов, а не абсолютная истина.
 - DOM-селекторы платформ могут сломаться после редизайна; демо-стенд не зависит от них.
 - Firefox-пакет собран, но вживую не тестировался.
 - Не используй метки для травли или автоматических обвинений авторов.
@@ -193,7 +196,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 Затем:
 
-- `http://127.0.0.1:8765/tests/detector.test.html` — 22/22
+- `http://127.0.0.1:8765/tests/detector.test.html` — 23/23
 - `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer
 - `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
 - `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке

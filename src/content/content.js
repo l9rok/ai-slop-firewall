@@ -149,7 +149,7 @@
 
   function trustedResult(text, hash) {
     return {
-      version: "0.3.0",
+      version: "0.3.1",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
