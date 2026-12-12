@@ -290,7 +290,7 @@
   // -------------------------------------------------------------------------
 
   const VK_POST_SELECTOR = "article[data-post-id], [data-post-id], .wall_item, .wall_post, .post, div[data-testid='post']";
-  const VK_COMMENT_SELECTOR = ".reply, .wall_reply, .reply_item, [data-reply-id], div[data-testid='reply']";
+  const VK_COMMENT_SELECTOR = ".reply, .wall_reply, .reply_item, [data-reply-id], div[data-testid='comment'], [data-testid^='board-comment-'], div[data-testid='reply']";
 
   function hasAncestor(el, selector) {
     let parent = el && el.parentElement;
@@ -313,11 +313,13 @@
 
   function vkExtract(el) {
     const isComment = !!(el.matches && el.matches(VK_COMMENT_SELECTOR)) ||
-      !!el.querySelector(".reply_content, .wall_reply_text, .reply_text");
+      !!el.querySelector(".reply_content, .wall_reply_text, .reply_text, [data-testid='comment-text']");
     let text = txt(el, [
       ".wall_post_text",
       ".post__text",
       ".wall_text",
+      "[data-testid='comment-text']",
+      "[data-testid='comment-content']",
       ".reply_content",
       ".wall_reply_text",
       ".reply_text",
@@ -330,6 +332,7 @@
       ".post_author",
       ".wall_signed",
       ".reply_author",
+      "[data-testid='comment-author']",
       ".author a",
       ".author",
       "[data-testid='post-author']"
@@ -337,6 +340,7 @@
     const authorLink = firstMatch(el, [
       ".post_author a[href]",
       ".reply_author a[href]",
+      "[data-testid='comment-author'] a[href]",
       ".author a[href]",
       "a[href^='/id']"
     ]);
@@ -350,6 +354,7 @@
     const avatar = firstMatch(el, [
       ".post_author img",
       ".reply_author img",
+      "[data-testid='comment-avatar'] img",
       ".author img",
       ".reply_image img",
       ".post_image img",
@@ -361,6 +366,7 @@
       ".page_post_sized_thumbs img",
       ".post__media img",
       ".wall_text img",
+      "[data-testid='comment-text'] img",
       ".reply_content img",
       ".reply_attachments img",
       ".reply_text img",
@@ -376,9 +382,9 @@
       channel: author || handle,
       thumbnail: images[0] || null
     } : null;
-    const published = txt(el, [".rel_date", ".post_date", ".published", ".reply_date", ".reply_date_link", "time"]);
+    const published = txt(el, [".rel_date", ".post_date", ".published", ".reply_date", ".reply_date_link", "[data-testid='comment-date']", "time"]);
     const postAgeDays = U.parseAgeDays(published);
-    const rawId = attr(el, "data-post-id") || attr(el, "data-reply-id") || attr(el, "data-id") || attr(el, "id");
+    const rawId = attr(el, "data-post-id") || attr(el, "data-reply-id") || attr(el, "data-comment-id") || attr(el, "data-id") || attr(el, "id");
     const id = rawId ? "vk-" + String(rawId).replace(/[^\w-]/g, "").slice(0, 80) : "vk-" + U.hashText(text);
     return {
       platform: PLATFORMS.vk,
@@ -651,6 +657,7 @@
   NS.getBadgeAnchor = function (site, el) {
     if (site === "vk") {
       return firstMatch(el, [
+        "[data-testid='comment-text']",
         ".reply_wrap",
         ".wall_post_text",
         ".reply_content",

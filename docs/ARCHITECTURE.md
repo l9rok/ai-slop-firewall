@@ -45,7 +45,7 @@
 
 ### `src/content/`
 
-- `adapters.js` — шесть адаптеров: x, reddit, youtube, google, vk, demo. Возвращают унифицированный объект `{text, author, authorMeta, images, video, id, element}`. Reddit-адаптер обрабатывает и `shreddit-post`, и `shreddit-comment`: комментарии сканируются как отдельные элементы с теми же метками и панелью. VK-адаптер работает по видимому DOM (`article[data-post-id]`, `.wall_item`, `.post`, `.reply`, `[data-reply-id]`, `.wall_post_text`, `.reply_content`, `.reply_text`), селекторы best-effort и могут требовать обновления после редизайна. Бейдж для VK цепляется к `.reply_wrap`/`.reply_content`/`.wall_post_text`, а не к контейнеру с возможным `overflow:hidden`.
+- `adapters.js` — шесть адаптеров: x, reddit, youtube, google, vk, demo. Возвращают унифицированный объект `{text, author, authorMeta, images, video, id, element}`. Reddit-адаптер обрабатывает и `shreddit-post`, и `shreddit-comment`: комментарии сканируются как отдельные элементы с теми же метками и панелью. VK-адаптер работает по видимому DOM (`article[data-post-id]`, `.wall_item`, `.post`, `.reply`, `[data-reply-id]`, `[data-testid="comment"]`, `[data-testid="board-comment-"]`, `.wall_post_text`, `.reply_content`, `[data-testid="comment-text"]`), селекторы best-effort и могут требовать обновления после редизайна. Бейдж для VK цепляется к `[data-testid="comment-text"]`/`.reply_wrap`/`.reply_content`/`.wall_post_text`, а не к контейнеру с возможным `overflow:hidden`.
 - `content.js` — поиск элементов, очередь, кэш по hash текста, whitelist, статистика, обработка SPA-навигации и изменения настроек.
 
 ### P2P-метки

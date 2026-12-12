@@ -55,6 +55,19 @@
       comment.appendChild(replyText);
       fixtures.appendChild(comment);
 
+      const modernComment = document.createElement("div");
+      modernComment.setAttribute("data-testid", "comment");
+      modernComment.style.cssText = "display:block;width:320px;height:100px;";
+      const modernAuthor = document.createElement("div");
+      modernAuthor.setAttribute("data-testid", "comment-author");
+      modernAuthor.textContent = "Пётр";
+      modernComment.appendChild(modernAuthor);
+      const modernText = document.createElement("div");
+      modernText.setAttribute("data-testid", "comment-text");
+      modernText.textContent = "Современная разметка комментария VK.";
+      modernComment.appendChild(modernText);
+      fixtures.appendChild(modernComment);
+
       function check(name, condition, detail) {
         results.push(!!condition);
         const row = document.createElement("div");
@@ -66,7 +79,8 @@
       const items = A.getItems("vk", document);
       const p = A.extract("vk", post);
       const c = A.extract("vk", comment);
-      check("post and comment included", items.length === 2 && items.indexOf(post) !== -1 && items.indexOf(comment) !== -1, "items=" + items.length);
+      const mc = A.extract("vk", modernComment);
+      check("post and comments included", items.length === 3 && items.indexOf(post) !== -1 && items.indexOf(comment) !== -1 && items.indexOf(modernComment) !== -1, "items=" + items.length);
       check("post text", p && p.text.indexOf("тестовый пост") !== -1, p && p.text);
       check("post author", p && p.author.indexOf("Иван") !== -1, p && p.author);
       check("post handle", p && p.authorMeta.handle === "id123456", p && p.authorMeta.handle);
@@ -77,6 +91,9 @@
       check("comment flag", c && c.isComment === true, c && c.isComment);
       check("comment id", c && c.id === "vk-789", c && c.id);
       check("comment badge anchor", A.getBadgeAnchor("vk", comment) === replyText, "anchor");
+      check("modern comment text", mc && mc.text.indexOf("Современная") !== -1, mc && mc.text);
+      check("modern comment author", mc && mc.author === "Пётр", mc && mc.author);
+      check("modern comment anchor", A.getBadgeAnchor("vk", modernComment) === modernText, "modern anchor");
       check("analysis text", p && p.analysisText.indexOf("тестовый пост") !== -1, p && p.analysisText);
 
       const passed = results.filter(Boolean).length;
