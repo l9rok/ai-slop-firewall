@@ -39,13 +39,13 @@ AI-метка ставится только когда **признаков AI �
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.1):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.2):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.1/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.1/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.1/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.2/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.2/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.2/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 
@@ -212,7 +212,7 @@ python -m http.server 8765 --bind 127.0.0.1
 - `http://127.0.0.1:8765/tests/detector.test.html` — 34/34
 - `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer + видимый deep/аккаунт
 - `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
-- `http://127.0.0.1:8765/tests/vk-adapter.test.html` — 10/10, VK-посты и комментарии
+- `http://127.0.0.1:8765/tests/vk-adapter.test.html` — 12/12, VK-посты, комментарии и бейдж-анкор
 - `http://127.0.0.1:8765/tests/web-holdout.test.html` — реальный web-holdout fixture (14 human + 10 AI)
 - `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке
 

@@ -231,7 +231,7 @@
       return true;
     }
     if (type === "PING") {
-      sendResponse({ ok: true, version: "0.4.1" });
+      sendResponse({ ok: true, version: "0.4.2" });
       return true;
     }
     return false;

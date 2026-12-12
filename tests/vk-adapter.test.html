@@ -13,7 +13,7 @@
       const fixtures = document.getElementById("fixtures");
       const results = [];
 
-      const post = document.createElement("div");
+      const post = document.createElement("article");
       post.className = "wall_item";
       post.setAttribute("data-post-id", "-123_456");
       post.style.cssText = "display:block;width:340px;height:180px;";
@@ -43,13 +43,14 @@
 
       const comment = document.createElement("div");
       comment.className = "reply";
+      comment.setAttribute("data-reply-id", "789");
       comment.style.cssText = "display:block;width:320px;height:100px;";
       const replyAuthor = document.createElement("div");
       replyAuthor.className = "reply_author";
       replyAuthor.textContent = "Мария";
       comment.appendChild(replyAuthor);
       const replyText = document.createElement("div");
-      replyText.className = "reply_text";
+      replyText.className = "reply_content";
       replyText.textContent = "Согласен, это выглядит странно.";
       comment.appendChild(replyText);
       fixtures.appendChild(comment);
@@ -74,6 +75,8 @@
       check("post image", p && p.images.length >= 1, p && p.images.length);
       check("comment text", c && c.text.indexOf("Согласен") !== -1, c && c.text);
       check("comment flag", c && c.isComment === true, c && c.isComment);
+      check("comment id", c && c.id === "vk-789", c && c.id);
+      check("comment badge anchor", A.getBadgeAnchor("vk", comment) === replyText, "anchor");
       check("analysis text", p && p.analysisText.indexOf("тестовый пост") !== -1, p && p.analysisText);
 
       const passed = results.filter(Boolean).length;

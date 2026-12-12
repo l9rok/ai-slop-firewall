@@ -289,8 +289,8 @@
   // VK
   // -------------------------------------------------------------------------
 
-  const VK_POST_SELECTOR = ".wall_item, .post, div[data-post-id], div[data-testid='post']";
-  const VK_COMMENT_SELECTOR = ".reply, .wall_reply, .reply_item, div[data-testid='reply']";
+  const VK_POST_SELECTOR = "article[data-post-id], [data-post-id], .wall_item, .wall_post, .post, div[data-testid='post']";
+  const VK_COMMENT_SELECTOR = ".reply, .wall_reply, .reply_item, [data-reply-id], div[data-testid='reply']";
 
   function hasAncestor(el, selector) {
     let parent = el && el.parentElement;
@@ -313,13 +313,14 @@
 
   function vkExtract(el) {
     const isComment = !!(el.matches && el.matches(VK_COMMENT_SELECTOR)) ||
-      !!el.querySelector(".wall_reply_text, .reply_text");
+      !!el.querySelector(".reply_content, .wall_reply_text, .reply_text");
     let text = txt(el, [
       ".wall_post_text",
       ".post__text",
       ".wall_text",
-      ".reply_text",
+      ".reply_content",
       ".wall_reply_text",
+      ".reply_text",
       "[data-testid='post-text']",
       ".post_text"
     ]);
@@ -350,6 +351,7 @@
       ".post_author img",
       ".reply_author img",
       ".author img",
+      ".reply_image img",
       ".post_image img",
       "img[src*='userapi.com']"
     ]);
@@ -359,6 +361,8 @@
       ".page_post_sized_thumbs img",
       ".post__media img",
       ".wall_text img",
+      ".reply_content img",
+      ".reply_attachments img",
       ".reply_text img",
       "a[href*='photo'] img"
     ], function (img) {
@@ -372,9 +376,9 @@
       channel: author || handle,
       thumbnail: images[0] || null
     } : null;
-    const published = txt(el, [".rel_date", ".post_date", ".published", ".reply_date", "time"]);
+    const published = txt(el, [".rel_date", ".post_date", ".published", ".reply_date", ".reply_date_link", "time"]);
     const postAgeDays = U.parseAgeDays(published);
-    const rawId = attr(el, "data-post-id") || attr(el, "data-id") || attr(el, "id");
+    const rawId = attr(el, "data-post-id") || attr(el, "data-reply-id") || attr(el, "data-id") || attr(el, "id");
     const id = rawId ? "vk-" + String(rawId).replace(/[^\w-]/g, "").slice(0, 80) : "vk-" + U.hashText(text);
     return {
       platform: PLATFORMS.vk,
@@ -645,6 +649,15 @@
   };
 
   NS.getBadgeAnchor = function (site, el) {
+    if (site === "vk") {
+      return firstMatch(el, [
+        ".reply_wrap",
+        ".wall_post_text",
+        ".reply_content",
+        ".wall_reply_text",
+        ".reply_text"
+      ]) || el;
+    }
     return el;
   };
 })();
