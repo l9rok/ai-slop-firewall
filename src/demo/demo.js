@@ -69,6 +69,7 @@
     card.setAttribute("data-slop-author", post.author || "");
     card.setAttribute("data-slop-handle", post.handle || "");
     if (post.ageDays != null) card.setAttribute("data-slop-age-days", String(post.ageDays));
+    if (post.avatarSrc) card.setAttribute("data-slop-avatar-src", post.avatarSrc);
     card.setAttribute("data-slop-verified", post.verified ? "1" : "0");
     card.setAttribute("data-slop-default-avatar", post.defaultAvatar ? "1" : "0");
     card.setAttribute("data-slop-posts", String(post.postsInFeed || 0));
@@ -172,9 +173,14 @@
     return card;
   }
 
-  function trustedResult(text, hash) {
+  function trustedResult(text, hash, meta) {
+    const m = meta || {};
+    const history = m.localHistory || null;
+    const ageDays = m.ageDays != null
+      ? Number(m.ageDays)
+      : (history && history.ageDays != null ? Number(history.ageDays) : null);
     return {
-      version: "0.3.1",
+      version: "0.3.2",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -184,8 +190,34 @@
       thresholds: { ai: 1, human: 0 },
       summary: { ru: "Автор в белом списке", en: "Author is whitelisted" },
       reasons: [{ kind: "trusted", side: "human", weight: 1, label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
+      evidence: { ai: 0, human: 1, conflict: false },
       signals: { aiPhrases: [], aiWords: [], humanPhrases: [], humanWords: [], aiCount: 0, humanCount: 0 },
       base: { word: 0.01, char: 0.01, style: 0.01 },
+      account: {
+        available: true,
+        trust: 1,
+        label: "trusted",
+        name: m.name || m.authorName || "",
+        handle: m.handle || "",
+        reasons: [{ side: "human", label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
+        ageDays: ageDays,
+        postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
+        verified: !!m.verified,
+        defaultAvatar: !!m.defaultAvatar,
+        hasAvatar: m.hasAvatar !== false,
+        avatarSrc: m.avatarSrc || "",
+        bio: m.bio || "",
+        postsInFeed: m.postsInFeed || 0,
+        duplicateText: !!m.duplicateText,
+        localHistory: history ? {
+          seen: Number(history.seen || 0),
+          ai: Number(history.ai || 0),
+          human: Number(history.human || 0),
+          firstSeen: history.firstSeen || null,
+          lastSeen: history.lastSeen || null
+        } : null,
+        bot: { score: 0, label: "unknown", reasons: [] }
+      },
       bot: { score: 0, label: "unknown", reasons: [] },
       images: [],
       video: null,
@@ -219,7 +251,7 @@
       let result;
       if (trusted) {
         data.trusted = true;
-        result = trustedResult(text, U.hashText(text));
+        result = trustedResult(text, U.hashText(text), data.authorMeta);
       } else {
         result = D.analyze({
           text: text,

@@ -60,11 +60,20 @@
           <div class="switches">
             <label class="check"><input id="showConfidence" type="checkbox"><span data-i18n="generalShowConfidence">Показывать вероятность</span></label>
             <label class="check"><input id="showReasons" type="checkbox"><span data-i18n="popupShowReasons">Аргументация</span></label>
-            <label class="check"><input id="showDeep" type="checkbox"><span data-i18n="popupShowDeep">Глубокий разбор</span></label>
             <label class="check"><input id="animations" type="checkbox"><span data-i18n="generalAnimations">Анимации</span></label>
             <label class="check"><input id="detectBots" type="checkbox"><span data-i18n="popupBotsToggle">Определять ботов</span></label>
             <label class="check"><input id="detectImages" type="checkbox"><span data-i18n="popupImagesToggle">Проверять картинки</span></label>
             <label class="check"><input id="enabled" type="checkbox"><span data-i18n="popupEnabled">Фильтр включён</span></label>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label data-i18n="generalPanelDisplay">Что видно в панели</label>
+            <p class="hint" data-i18n="generalPanelDisplayHint">Глубокий разбор открыт сразу; данные аккаунта можно скрыть.</p>
+          </div>
+          <div class="switches">
+            <label class="check"><input id="showDeep" type="checkbox"><span data-i18n="popupShowDeep">Глубокий разбор</span></label>
+            <label class="check"><input id="showAccountAvatar" type="checkbox"><span data-i18n="generalShowAccountAvatar">Аватар аккаунта</span></label>
+            <label class="check"><input id="showAccountAge" type="checkbox"><span data-i18n="generalShowAccountAge">Возраст аккаунта</span></label>
+            <label class="check"><input id="showAccountPosts" type="checkbox"><span data-i18n="generalShowAccountPosts">Посты аккаунта</span></label>
           </div>
           <div class="actions">
             <button id="saveGeneral" class="primary" data-i18n="generalSave">Сохранить настройки</button>
@@ -143,7 +152,7 @@
             <button id="openDemo" class="primary" data-i18n="aboutDemo">Демо-стенд</button>
             <button id="openPeer" data-i18n="popupPeer">P2P-синхронизация</button>
           </div>
-          <p class="version"><span data-i18n="version">Версия</span>: <b>0.3.1</b> · MVP</p>
+          <p class="version"><span data-i18n="version">Версия</span>: <b>0.3.2</b> · MVP</p>
         </div>
       </section>
     </main>

@@ -11,6 +11,9 @@
     showConfidence: true,
     showReasons: true,
     showDeep: true,
+    showAccountAvatar: true,
+    showAccountAge: true,
+    showAccountPosts: true,
     animations: true,
     detectBots: true,
     detectImages: true,
@@ -228,7 +231,7 @@
       return true;
     }
     if (type === "PING") {
-      sendResponse({ ok: true, version: "0.3.1" });
+      sendResponse({ ok: true, version: "0.3.2" });
       return true;
     }
     return false;

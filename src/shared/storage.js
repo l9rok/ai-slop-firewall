@@ -18,6 +18,9 @@
     showConfidence: true,
     showReasons: true,
     showDeep: true,
+    showAccountAvatar: true,
+    showAccountAge: true,
+    showAccountPosts: true,
     animations: true,
     detectBots: true,
     detectImages: true,
@@ -337,7 +340,7 @@
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.3.1",
+        version: "0.3.2",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },

@@ -52,19 +52,29 @@
   }
 
   function captureProfileAge() {
-    if (site !== "youtube") return;
     const path = location.pathname || "";
-    if (!(path.indexOf("/@") === 0 || path.indexOf("/channel/") === 0 || path.indexOf("/c/") === 0)) return;
-    const body = (document.body.innerText || "").slice(0, 30000);
-    const match = body.match(/(?:Joined|Дата присоединения|Присоединился|Дата регистрации)\s*:?\s*([^\n]{4,50})/i);
+    let name = "";
+    if (site === "youtube" && (path.indexOf("/@") === 0 || path.indexOf("/channel/") === 0 || path.indexOf("/c/") === 0)) {
+      name = (
+        (document.querySelector("ytd-channel-name #text, h1 yt-formatted-string, h1") || {}).innerText ||
+        document.title.replace(/\s*-\s*YouTube\s*$/i, "")
+      ).trim();
+    } else if (site === "x") {
+      const match = path.match(/^\/([A-Za-z0-9_]{1,15})(?:\/(?:media|with_replies|likes|followers|following|highlights))?\/?$/);
+      if (match && !/^(home|explore|notifications|messages|search|settings|i|compose)$/i.test(match[1])) {
+        // Feed items are keyed by @handle, so store the age under the handle.
+        name = match[1];
+      }
+    } else if (site === "reddit") {
+      const match = path.match(/^\/user\/([^/]+)/i);
+      if (match) name = match[1];
+    }
+    if (!name) return;
+    const body = (document.body.innerText || "").slice(0, 50000);
+    const match = body.match(/(?:Joined|Дата присоединения|Присоединился|Дата регистрации)\s*:?\s*([^\n]{4,60})/i);
     if (!match) return;
     const ageDays = U.parseAgeDays(match[1]);
     if (ageDays == null) return;
-    const name = (
-      (document.querySelector("ytd-channel-name #text, h1 yt-formatted-string, h1") || {}).innerText ||
-      document.title.replace(/\s*-\s*YouTube\s*$/i, "")
-    ).trim();
-    if (!name) return;
     const key = S.authorKey(site, name);
     const entry = authorHistory[key] || {
       seen: 0, ai: 0, human: 0, firstSeen: Date.now(), lastSeen: Date.now()
@@ -147,9 +157,39 @@
     }, 24);
   }
 
-  function trustedResult(text, hash) {
+  function trustedResult(text, hash, meta) {
+    const m = meta || {};
+    const history = m.localHistory || null;
+    const ageDays = m.ageDays != null
+      ? Number(m.ageDays)
+      : (history && history.ageDays != null ? Number(history.ageDays) : null);
+    const account = {
+      available: true,
+      trust: 1,
+      label: "trusted",
+      name: m.name || m.authorName || "",
+      handle: m.handle || "",
+      reasons: [{ side: "human", label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
+      ageDays: ageDays,
+      postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
+      verified: !!m.verified,
+      defaultAvatar: !!m.defaultAvatar,
+      hasAvatar: m.hasAvatar !== false,
+      avatarSrc: m.avatarSrc || "",
+      bio: m.bio || "",
+      postsInFeed: m.postsInFeed || 0,
+      duplicateText: !!m.duplicateText,
+      localHistory: history ? {
+        seen: Number(history.seen || 0),
+        ai: Number(history.ai || 0),
+        human: Number(history.human || 0),
+        firstSeen: history.firstSeen || null,
+        lastSeen: history.lastSeen || null
+      } : null,
+      bot: { score: 0, label: "unknown", reasons: [] }
+    };
     return {
-      version: "0.3.1",
+      version: "0.3.2",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -159,8 +199,10 @@
       thresholds: { ai: 1, human: 0 },
       summary: { ru: "Автор в белом списке", en: "Author is whitelisted" },
       reasons: [{ kind: "trusted", side: "human", weight: 1, label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
+      evidence: { ai: 0, human: 1, conflict: false },
       signals: { aiPhrases: [], aiWords: [], humanPhrases: [], humanWords: [], aiCount: 0, humanCount: 0 },
       base: { word: 0.01, char: 0.01, style: 0.01 },
+      account: account,
       bot: { score: 0, label: "unknown", reasons: [] },
       images: [],
       video: null,
@@ -212,7 +254,7 @@
     let result;
     if (trusted) {
       data.trusted = true;
-      result = trustedResult(text, hash);
+      result = trustedResult(text, hash, data.authorMeta);
     } else {
       const imageKey = (data.images || []).map(function (img) { return img.src || ""; }).join("|");
       const videoKey = data.video ? String(data.video.title || "") + "|" + String(data.video.disclosure || "") : "";
@@ -435,6 +477,7 @@
     resetPage();
     scheduleScan();
     setTimeout(captureProfileAge, 1800);
+    setTimeout(captureProfileAge, 4800);
   }
 
   function startTimers() {
@@ -482,6 +525,7 @@
       startTimers();
       scan();
       setTimeout(captureProfileAge, 1800);
+      setTimeout(captureProfileAge, 4800);
       log("initialized");
     });
   }

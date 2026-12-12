@@ -182,7 +182,8 @@
         name: name,
         verified: !!el.querySelector('[data-testid="icon-verified"], svg[data-testid="icon-verified"]'),
         defaultAvatar: /default_profile_images|default_profile/i.test(avatarSrc),
-        hasAvatar: !!avatarSrc
+        hasAvatar: !!avatarSrc,
+        avatarSrc: avatarSrc
       },
       images: images,
       video: video,
@@ -237,6 +238,13 @@
     const created = attr(el, "created-timestamp") || attr(el, "created");
     // Reddit exposes post/comment age here, not the account's join date.
     const postAgeDays = U.parseAgeDays(created);
+    const avatarEl = firstMatch(el, [
+      'img[slot="author-avatar"]',
+      'faceplate-img[slot="author-avatar"] img',
+      '[data-testid="author-avatar"] img',
+      "img.avatar"
+    ]);
+    const avatarSrc = avatarEl ? (avatarEl.currentSrc || avatarEl.src || "") : "";
     const images = extractImages(el, ['img[src*="preview.redd.it"]', 'img[src*="i.redd.it"]', 'img[src*="external-preview.redd.it"]']);
     const videoEl = el.querySelector("video, shreddit-player");
     const video = videoEl ? {
@@ -258,7 +266,8 @@
         postAgeDays: postAgeDays,
         verified: !!attr(el, "distinguished"),
         defaultAvatar: false,
-        hasAvatar: false,
+        hasAvatar: !!avatarSrc,
+        avatarSrc: avatarSrc,
         bio: ""
       },
       images: images,
@@ -310,6 +319,8 @@
     const published = txt(el, ["#published-time-text", ".published-time-text", "#metadata-line"]);
     // Published time is video/comment age; it is not the channel's join date.
     const postAgeDays = U.parseAgeDays(published);
+    const avatarEl = firstMatch(el, ["#author-thumbnail img", "#avatar img", "#owner #avatar img", "ytd-channel-name + a img"]);
+    const avatarSrc = avatarEl ? (avatarEl.currentSrc || avatarEl.src || "") : "";
     const text = (isComment ? commentText : [title, description, published].filter(Boolean).join("\n")).trim();
     const disclosureText = (el.innerText || "").slice(0, 4000);
     const images = extractImages(el, ["img"]);
@@ -342,7 +353,8 @@
         postAgeDays: postAgeDays,
         verified: !!el.querySelector("#channel-name #verified-badge, ytd-badge-supported-renderer"),
         defaultAvatar: false,
-        hasAvatar: !!el.querySelector("#author-thumbnail img, #avatar img"),
+        hasAvatar: !!avatarSrc,
+        avatarSrc: avatarSrc,
         bio: ""
       },
       images: images,
@@ -444,6 +456,7 @@
     } : null;
     const author = attr(el, "data-slop-author") || "";
     const handle = attr(el, "data-slop-handle") || author.replace(/^@|^u\//, "");
+    const avatarSrc = attr(el, "data-slop-avatar-src") || "";
     return {
       platform: attr(el, "data-slop-platform") || PLATFORMS.demo,
       id: attr(el, "data-slop-id") || "demo-" + U.hashText(text),
@@ -458,6 +471,7 @@
         verified: attr(el, "data-slop-verified") === "1",
         defaultAvatar: attr(el, "data-slop-default-avatar") === "1",
         hasAvatar: attr(el, "data-slop-has-avatar") !== "0",
+        avatarSrc: avatarSrc,
         postsInFeed: attr(el, "data-slop-posts") ? Number(attr(el, "data-slop-posts")) : 0,
         duplicateText: attr(el, "data-slop-duplicate") === "1",
         bio: attr(el, "data-slop-bio") || ""

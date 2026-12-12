@@ -131,6 +131,9 @@
     $("action").value = settings.action || "label";
     $("showReasons").checked = settings.showReasons !== false;
     $("showDeep").checked = settings.showDeep !== false;
+    $("showAccountAvatar").checked = settings.showAccountAvatar !== false;
+    $("showAccountAge").checked = settings.showAccountAge !== false;
+    $("showAccountPosts").checked = settings.showAccountPosts !== false;
     $("detectBots").checked = settings.detectBots !== false;
     $("detectImages").checked = settings.detectImages !== false;
     renderSiteRows();
@@ -188,6 +191,15 @@
     });
     $("showDeep").addEventListener("change", function (event) {
       save({ showDeep: event.target.checked });
+    });
+    $("showAccountAvatar").addEventListener("change", function (event) {
+      save({ showAccountAvatar: event.target.checked });
+    });
+    $("showAccountAge").addEventListener("change", function (event) {
+      save({ showAccountAge: event.target.checked });
+    });
+    $("showAccountPosts").addEventListener("change", function (event) {
+      save({ showAccountPosts: event.target.checked });
     });
     $("detectBots").addEventListener("change", function (event) {
       save({ detectBots: event.target.checked });

@@ -45,6 +45,10 @@
       sensitivity: 60,
       action: "label",
       showConfidence: true,
+      showDeep: true,
+      showAccountAvatar: true,
+      showAccountAge: true,
+      showAccountPosts: true,
       animations: true,
       detectBots: true,
       detectImages: true,
@@ -105,16 +109,25 @@
       const peerLabel = peer && peer.getAttribute("data-aislop-label");
       const peerFlag = peer && peer.getAttribute("data-aislop-peer") === "1";
       const badges = document.querySelectorAll(".aislop-badge-host").length;
+      const aiHost = ai && ai.querySelector(".aislop-badge-host");
+      const aiPanel = aiHost && aiHost.shadowRoot && aiHost.shadowRoot.querySelector(".panel");
+      const deep = aiPanel && aiPanel.querySelector("details.deep");
+      const avatar = aiPanel && aiPanel.querySelector(".account-avatar");
+      const chips = aiPanel ? Array.from(aiPanel.querySelectorAll(".account-chip")).map(function (el) { return el.textContent || ""; }) : [];
+      const ageChip = chips.some(function (text) { return text.indexOf("Возраст") === 0; });
+      const postsChip = chips.some(function (text) { return text.indexOf("Постов в ленте") === 0; });
+      const displayOk = !!(deep && deep.open && avatar && ageChip && postsChip);
       if ((aiLabel && humanLabel && peerLabel) || tries > 80) {
         clearInterval(timer);
-        const pass = aiLabel === "ai" && humanLabel === "human" && peerLabel === "ai" && peerFlag && badges === 3;
+        const pass = aiLabel === "ai" && humanLabel === "human" && peerLabel === "ai" && peerFlag && badges === 3 && displayOk;
         document.body.setAttribute("data-integration", pass ? "PASS" : "FAIL");
         document.body.setAttribute("data-integration-ai", String(aiLabel));
         document.body.setAttribute("data-integration-human", String(humanLabel));
         document.body.setAttribute("data-integration-peer", String(peerLabel));
         document.body.setAttribute("data-integration-peer-flag", String(peerFlag));
         document.body.setAttribute("data-integration-badges", String(badges));
-        document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " peer=" + peerLabel + " flag=" + peerFlag + " badges=" + badges;
+        document.body.setAttribute("data-integration-display", String(displayOk));
+        document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " peer=" + peerLabel + " flag=" + peerFlag + " badges=" + badges + " display=" + displayOk;
       }
     }, 100);
   </script>

@@ -817,7 +817,7 @@ def export_model(artifacts: dict, y_test: np.ndarray, ood: dict) -> dict:
     overall = metrics(y_test, p_test)
 
     model = {
-        "version": "0.3.1",
+        "version": "0.3.2",
         "trainedAt": date.today().isoformat(),
         "languages": ["en", "ru"],
         "thresholds": {"ai": 0.65, "human": 0.35},
@@ -895,7 +895,7 @@ def write_metrics(
     lines = [
         "# Метрики модели AI-Slop Firewall",
         "",
-        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.3.1**.",
+        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.3.2**.",
         "",
         "Модель — демонстрационный, объяснимый гибрид TF-IDF + стилометрия. "
         "Это не production-детектор и не «детектор лжи»: вероятность всегда приблизительна.",

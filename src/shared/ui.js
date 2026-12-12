@@ -136,6 +136,17 @@
     .evidence-line.ai { color: #fdba74; }
     .evidence-line.human { color: #86efac; }
     .evidence-line.trusted { color: #86efac; }
+    .account-profile { display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; }
+    .account-avatar {
+      width: 32px; height: 32px; border-radius: 50%; flex: none; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      background: #252b35; border: 1px solid #34404f;
+      color: #cbd5e1; font-size: 10px; font-weight: 700; letter-spacing: .02em;
+    }
+    .account-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .account-name { min-width: 0; flex: 1; }
+    .account-name b { display: block; color: #e5e7eb; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .account-name span { display: block; color: #64748b; font-size: 9.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .account-head { display: flex; align-items: center; gap: 8px; margin: 5px 0 4px; color: #94a3b8; font-size: 10px; }
     .account-head b { color: #e5e7eb; font-size: 10.5px; }
     .account-bar { height: 6px; flex: 1; border-radius: 999px; background: #252b35; overflow: hidden; }
@@ -304,7 +315,7 @@
       const label = sentence.side === "ai" ? t(entry, "topAiSentence") : t(entry, "topHumanSentence");
       return `<div class="sentence ${sentence.side}"><span class="sent-label">${U.escapeHtml(label)} · ${Math.round((sentence.score || 0) * 100)}%</span><span class="sent-text">«${U.escapeHtml(sentence.text)}»</span></div>`;
     }).join("");
-    return `<details class="deep">
+    return `<details class="deep" open>
       <summary>${U.escapeHtml(t(entry, "deepAnalysis"))} <span class="muted">${U.escapeHtml(t(entry, "deepHint"))}</span></summary>
       <div class="deep-profile">${profileHtml}</div>
       <div class="deep-volume">${U.escapeHtml(t(entry, "profileVolume"))}: ${profile.words || 0} ${U.escapeHtml(t(entry, "profileWords").toLowerCase())} · ${profile.sentences || 0} ${U.escapeHtml(t(entry, "profileSentences").toLowerCase())} <span>${U.escapeHtml(t(entry, "referenceOnly"))}</span></div>
@@ -316,10 +327,27 @@
     </details>`;
   }
 
+  function initialsFor(name) {
+    const clean = String(name || "").replace(/^@|^u\//, "").trim();
+    if (!clean) return "?";
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
+  }
+
+  function safeAvatarSrc(src) {
+    const value = String(src || "").trim();
+    return /^(https?:\/\/|data:image\/|blob:)/i.test(value) ? value : "";
+  }
+
   function renderAccount(entry) {
     const account = entry.result && entry.result.account;
     if (!account || !entry.data || !entry.data.authorMeta) return "";
+    const settings = entry.settings || {};
     const lang = langOf(entry);
+    const showAvatar = settings.showAccountAvatar !== false;
+    const showAge = settings.showAccountAge !== false;
+    const showPosts = settings.showAccountPosts !== false;
     const trust = Math.round((account.trust || 0.5) * 100);
     const color = account.label === "trusted" ? COLORS.human : account.label === "suspicious" ? COLORS.ai : "#94a3b8";
     const label = account.label === "trusted"
@@ -327,10 +355,27 @@
       : account.label === "suspicious"
         ? t(entry, "accountSuspicious")
         : t(entry, "accountNeutral");
+    const name = String(account.name || (entry.data && entry.data.authorName) || (entry.data && entry.data.author) || "").trim();
+    const handle = String(account.handle || "").replace(/^@/, "").trim();
+    const handleText = handle && name.toLowerCase().indexOf(handle.toLowerCase()) === -1 ? "@" + handle : "";
+    const avatarSrc = safeAvatarSrc(account.avatarSrc);
+    const avatarHtml = showAvatar
+      ? `<span class="account-avatar">${avatarSrc
+          ? `<img src="${U.escapeAttr(avatarSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+          : U.escapeHtml(initialsFor(name || handle))}</span>`
+      : "";
+    const nameHtml = name || handleText
+      ? `<div class="account-name"><b>${U.escapeHtml(name || "@" + handle)}</b>${handleText ? `<span>${U.escapeHtml(handleText)}</span>` : ""}</div>`
+      : "";
+    const profileHtml = avatarHtml || nameHtml
+      ? `<div class="account-profile">${avatarHtml}${nameHtml}</div>`
+      : "";
     const chips = [];
-    chips.push(`${t(entry, "accountAge")}: ${account.ageDays != null ? U.formatAgeDays(account.ageDays) : t(entry, "accountAgeUnknown")}`);
+    if (showAge) {
+      chips.push(`${t(entry, "accountAge")}: ${account.ageDays != null ? U.formatAgeDays(account.ageDays) : t(entry, "accountAgeUnknown")}`);
+    }
     if (account.verified) chips.push(t(entry, "accountVerified"));
-    if (account.postsInFeed) chips.push(`${account.postsInFeed} ${t(entry, "accountPosts")}`);
+    if (showPosts && account.postsInFeed) chips.push(`${t(entry, "accountPosts")}: ${account.postsInFeed}`);
     if (account.duplicateText) chips.push(t(entry, "accountDuplicates"));
     if (account.defaultAvatar) chips.push(t(entry, "accountDefaultAvatar"));
     if (account.localHistory) {
@@ -350,8 +395,9 @@
     }).join("");
     return `<div class="section account">
       <div class="section-title">${U.escapeHtml(t(entry, "accountTitle"))} · ${U.escapeHtml(label)}</div>
+      ${profileHtml}
       <div class="account-head"><span>${U.escapeHtml(t(entry, "accountTrust"))}</span><span class="account-bar"><span style="width:${trust}%;background:${color}"></span></span><b>${trust}%</b></div>
-      <div class="account-chips">${chipsHtml}</div>
+      ${chipsHtml ? `<div class="account-chips">${chipsHtml}</div>` : ""}
       ${reasons ? `<ul class="reasons">${reasons}</ul>` : ""}
       ${!account.available ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "accountNoHistory"))}</div>` : ""}
       <div class="deep-note">${U.escapeHtml(t(entry, "accountNote"))}</div>

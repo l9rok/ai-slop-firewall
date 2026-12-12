@@ -62,7 +62,7 @@
 - `buildAccount` считает trust из возраста (если он реально виден или сохранён с профиля), verified, постов в ленте, дублей, bio, аватара, подписчиков и локального фидбека.
 - Если trust ≥ 0.60, AI-метка подавляется: `label=unknown`, `trustSuppressed=true`, бейдж «Доверенный»; AI-видео/пир-метки тоже помечаются как подавленные.
 - Reddit/YouTube `created-timestamp`/published time — это возраст поста/видео, а не аккаунта; адаптеры кладут его в `postAgeDays` и не используют как `ageDays`.
-- На YouTube `captureProfileAge` подхватывает `Joined` со страницы канала (если он виден) и сохраняет в `authorHistory`; частота роликов берётся из `postsInFeed` и локальной истории.
+- `captureProfileAge` подхватывает видимую дату `Joined` на страницах профилей X, Reddit и YouTube и сохраняет её в `authorHistory`; в ленте возраст может оставаться неизвестным. Частота роликов берётся из `postsInFeed` и локальной истории.
 
 ### Видео
 
@@ -84,7 +84,7 @@ Service worker (Chrome) / background page (Firefox):
 
 ### `src/popup`, `src/options`, `src/onboarding`
 
-Обычные extension pages без inline-скриптов. Используют общий `storage.js` и `i18n.js`.
+Обычные extension pages без inline-скриптов. Используют общий `storage.js` и `i18n.js`. В панели `showDeep` управляет глубоким разбором (он открыт сразу), `showAccountAvatar`, `showAccountAge` и `showAccountPosts` — аватаром, возрастом и постами аккаунта.
 
 ### `src/demo`
 

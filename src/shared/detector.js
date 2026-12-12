@@ -447,12 +447,15 @@
       available: available,
       trust: trust,
       label: label,
+      name: m.name || m.authorName || "",
+      handle: m.handle || "",
       reasons: reasons.slice(0, 7),
       ageDays: knownAgeDays,
       postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
       verified: !!m.verified,
       defaultAvatar: !!m.defaultAvatar,
       hasAvatar: m.hasAvatar !== false,
+      avatarSrc: m.avatarSrc || "",
       bio: m.bio || "",
       postsInFeed: m.postsInFeed || 0,
       duplicateText: !!m.duplicateText,
@@ -858,7 +861,7 @@
     }
 
     return {
-      version: "0.3.1",
+      version: "0.3.2",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

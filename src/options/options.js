@@ -44,6 +44,9 @@
     $("showConfidence").checked = settings.showConfidence !== false;
     $("showReasons").checked = settings.showReasons !== false;
     $("showDeep").checked = settings.showDeep !== false;
+    $("showAccountAvatar").checked = settings.showAccountAvatar !== false;
+    $("showAccountAge").checked = settings.showAccountAge !== false;
+    $("showAccountPosts").checked = settings.showAccountPosts !== false;
     $("animations").checked = settings.animations !== false;
     $("detectBots").checked = settings.detectBots !== false;
     $("detectImages").checked = settings.detectImages !== false;
@@ -60,6 +63,9 @@
       showConfidence: $("showConfidence").checked,
       showReasons: $("showReasons").checked,
       showDeep: $("showDeep").checked,
+      showAccountAvatar: $("showAccountAvatar").checked,
+      showAccountAge: $("showAccountAge").checked,
+      showAccountPosts: $("showAccountPosts").checked,
       animations: $("animations").checked,
       detectBots: $("detectBots").checked,
       detectImages: $("detectImages").checked,
@@ -240,7 +246,7 @@
     $("sensitivity").addEventListener("change", function (event) {
       save({ sensitivity: Number(event.target.value) }, t("saved"));
     });
-    ["language", "action", "showConfidence", "showReasons", "showDeep", "animations", "detectBots", "detectImages", "enabled"].forEach(function (id) {
+    ["language", "action", "showConfidence", "showReasons", "showDeep", "showAccountAvatar", "showAccountAge", "showAccountPosts", "animations", "detectBots", "detectImages", "enabled"].forEach(function (id) {
       $(id).addEventListener("change", function () {
         save(collectGeneral(), t("saved")).then(applyLanguage);
       });
