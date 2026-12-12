@@ -38,6 +38,13 @@ with the dataset licenses.
   with `attack=none`; internal 70/15/15 train/validation/test split.
 - Paper: Dugan et al., "RAID: A Shared Benchmark for Robust Evaluation of Machine-Generated Text Detectors", ACL 2024.
 
+## OpenAssistant OASST1
+
+- URL: https://huggingface.co/datasets/OpenAssistant/oasst1
+- License: Apache-2.0
+- Used for: filtered human-prompter / assistant-reply samples (English/Russian),
+  short chat messages; internal 70/15/15 split.
+
 ## Test fixture
 
 `tests/fixtures/web-holdout.json` contains a small curated subset from MAGE

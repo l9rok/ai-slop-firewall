@@ -56,15 +56,15 @@ METRICS_MD = DOCS / "METRICS.md"
 SEED = 42
 MIN_LEN = 24
 MAX_LEN = 8000
-HC3_TRAIN_ROWS = 6000
-HC3_VAL_ROWS = 1000
-HC3_TEST_ROWS = 1000
-COAT_TRAIN_PER_CLASS = 6000
-COAT_VAL_PER_CLASS = 1500
+HC3_TRAIN_ROWS = 9000
+HC3_VAL_ROWS = 1200
+HC3_TEST_ROWS = 1200
+COAT_TRAIN_PER_CLASS = 8000
+COAT_VAL_PER_CLASS = 1800
 COAT_TEST_PER_CLASS = 3000
-MAGE_SHORT_PER_CLASS = 1000
-MAGE_MEDIUM_PER_CLASS = 2000
-MAGE_LONG_PER_CLASS = 1000
+MAGE_SHORT_PER_CLASS = 1500
+MAGE_MEDIUM_PER_CLASS = 3000
+MAGE_LONG_PER_CLASS = 1500
 MAGE_PER_CLASS = 4000
 
 LEXICON = json.loads((ROOT / "tools" / "lexicon.json").read_text(encoding="utf-8"))
@@ -606,6 +606,38 @@ def load_raid_long() -> tuple[list[dict], list[dict], list[dict]]:
     return train, val, test
 
 
+def load_oasst1() -> tuple[list[dict], list[dict], list[dict]]:
+    """OpenAssistant OASST1 human prompts and assistant replies (Apache-2.0)."""
+    path = DATA / "oasst1_sample.jsonl"
+    if not path.exists():
+        print(f"warning: missing {path}; run tools/fetch_oasst1.py")
+        return [], [], []
+    rows: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        text = clean_text(str(item.get("text") or ""))
+        if MIN_LEN <= len(text) <= MAX_LEN:
+            rows.append(
+                {
+                    "text": text,
+                    "label": 1 if item.get("label") == "ai" else 0,
+                    "lang": str(item.get("lang") or "en"),
+                    "source": str(item.get("source") or "oasst1"),
+                }
+            )
+    rng = random.Random(SEED + 2)
+    rng.shuffle(rows)
+    train_end = int(len(rows) * 0.70)
+    val_end = int(len(rows) * 0.85)
+    train = rows[:train_end]
+    val = rows[train_end:val_end]
+    test = rows[val_end:]
+    print(f"oasst1: {len(train)} train / {len(val)} val / {len(test)} test")
+    return train, val, test
+
+
 def prepare_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     rng = random.Random(SEED)
     hc3_rows = load_hc3()
@@ -631,6 +663,10 @@ def prepare_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     train += raid_train
     val += raid_val
     test += raid_test
+    oasst_train, oasst_val, oasst_test = load_oasst1()
+    train += oasst_train
+    val += oasst_val
+    test += oasst_test
 
     (train, val, test), removed = dedupe_splits([train, val, test])
     rng.shuffle(train)
@@ -872,7 +908,7 @@ def export_model(artifacts: dict, y_test: np.ndarray, ood: dict) -> dict:
     overall = metrics(y_test, p_test)
 
     model = {
-        "version": "0.4.0",
+        "version": "0.4.1",
         "trainedAt": date.today().isoformat(),
         "languages": ["en", "ru"],
         "thresholds": {"ai": 0.65, "human": 0.35},
@@ -950,7 +986,7 @@ def write_metrics(
     lines = [
         "# Метрики модели AI-Slop Firewall",
         "",
-        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.4.0**.",
+        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.4.1**.",
         "",
         "Модель — демонстрационный, объяснимый гибрид TF-IDF + стилометрия. "
         "Это не production-детектор и не «детектор лжи»: вероятность всегда приблизительна.",
@@ -968,9 +1004,10 @@ def write_metrics(
     lines += [
         "",
         "Источники: HC3 (English, CC-BY-SA-4.0), CoAT (Russian, Apache-2.0), "
-        "MAGE train (English, Apache-2.0) и RAID long-form sample (English, MIT), "
-        "внутренний split 70/15/15 — добавлены для разнообразия длин и доменов. "
-        "MAGE test и RAID test-split не входили в обучение и используются как held-out проверка.",
+        "MAGE train (English, Apache-2.0), RAID long-form sample (English, MIT) и "
+        "OpenAssistant OASST1 (Apache-2.0), внутренние split 70/15/15 — добавлены "
+        "для разнообразия длин, доменов и чатов. MAGE test и RAID test-split не входили "
+        "в обучение и используются как held-out проверка.",
         "",
         "## Качество на тесте (порог 0.5)",
         "",

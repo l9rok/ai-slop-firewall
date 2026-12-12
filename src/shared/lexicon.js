@@ -1,6 +1,6 @@
 /* Auto-generated from tools/lexicon.json. Do not edit by hand. */
 globalThis.AISlopLexicon = {
-  "version": "0.4.0",
+  "version": "0.4.1",
   "aiPhrases": {
     "en": [
       "as an ai language model",

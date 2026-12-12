@@ -35,6 +35,7 @@ VK-комментарии без логина не отдаются, но пуб
 - **HC3** (CC-BY-SA-4.0): human answers и ChatGPT answers, Reddit ELI5 + ассистентские ответы — источник AI-чат-оборотов.
 - **MAGE** (Apache-2.0): Reddit ChangeMyView human/AI, короткие и средние тексты.
 - **RAID** (MIT): длинные human/AI тексты из books/news/abstracts/poetry; берутся только строки с `attack=none` и без zero-width атак.
+- **OpenAssistant OASST1** (Apache-2.0): human prompter messages и assistant replies; короткие чаты/комментарии. Используются только чистые строки без PII/toxicity-флагов.
 - **VK** — только публичные паттерны из статьи выше; приватные комментарии не собираются.
 
 Новые AI-обороты, добавленные после разбора: `here are a few`, `here are some`, `here's a breakdown`, `let's break down`, `key takeaways`, `bottom line`, `pros and cons`, `one approach is`, `another option is`, `i'd recommend`, `feel free to`, `in this article`, `below is`, `as requested`, `to summarize`, `in short`, `the main difference between`, `several possible causes`.

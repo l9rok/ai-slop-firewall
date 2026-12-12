@@ -120,6 +120,7 @@ Service worker (Chrome) / background page (Firefox):
 - HC3 human/ChatGPT answers, CoAT news, MAGE train.
 - MAGE train сэмплируется по длинам: 1000 short (<200 символов), 2000 medium, 1000 long (>2500) на класс.
 - RAID long-form sample (books/news/abstracts/poetry, только `attack=none`): 70/15/15 train/val/test.
+- OASST1 human prompter / assistant replies: короткие чаты и комментарии, 70/15/15.
 - `MIN_LEN = 24`, `MAX_LEN = 8000`: короткие комментарии и длинные тексты входят в обучение. В репозитории полные тексты не хранятся.
 
 ### Ансамбль

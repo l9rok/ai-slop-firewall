@@ -969,6 +969,21 @@
     }
 
     const evidence = buildEvidence(reasons, account, bot, video, images);
+    let humanEvidence = false;
+    if (!trustSuppressed && !hardAi && label === "unknown" && score <= 0.48 && evidence.human > evidence.ai) {
+      humanEvidence = true;
+      label = "human";
+      score = Math.min(score, 0.34);
+      reasons.unshift({
+        kind: "human-evidence",
+        side: "human",
+        weight: 1,
+        label: msg(
+          "Больше human-признаков при низкой уверенности",
+          "More human signals at low confidence"
+        )
+      });
+    }
     let balanceSuppressed = false;
     if (!trustSuppressed && !hardAi && !longHighConfidence && label === "ai" && evidence.ai <= evidence.human) {
       balanceSuppressed = true;
@@ -1006,7 +1021,7 @@
     }
 
     return {
-      version: "0.4.0",
+      version: "0.4.1",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,
