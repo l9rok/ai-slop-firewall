@@ -252,6 +252,13 @@
         longAi.score,
         "words=" + longAi.wordCount + " lengthReason=" + longAi.reasons.some(function (r) { return r.kind === "length"; })
       );
+      add(
+        "Long text gets paragraph signal",
+        "true",
+        String(longAi.reasons.some(function (r) { return r.kind === "paragraph"; })),
+        longAi.longText && longAi.longText.top3,
+        "paragraphs=" + (longAi.longText ? longAi.longText.n : 0) + " aiChunks=" + (longAi.longText ? longAi.longText.aiChunks : 0)
+      );
 
       const spamText = analyze("Заработок от 5000 в день без вложений, пиши в личку, переходи по ссылке");
       add(

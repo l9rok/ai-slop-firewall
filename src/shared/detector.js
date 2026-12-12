@@ -182,6 +182,47 @@
     return null;
   }
 
+  function paragraphChunks(text) {
+    let chunks = String(text || "").split(/\n{2,}/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length >= 100; });
+    if (chunks.length < 3) {
+      const sentences = F.splitSentences(text);
+      chunks = [];
+      let buffer = "";
+      sentences.forEach(function (sentence) {
+        const value = sentence.trim();
+        if (!value) return;
+        if (buffer && buffer.length + value.length + 1 > 700) {
+          chunks.push(buffer);
+          buffer = value;
+        } else {
+          buffer = buffer ? buffer + " " + value : value;
+        }
+      });
+      if (buffer) chunks.push(buffer);
+      chunks = chunks.filter(function (s) { return s.length >= 100; });
+    }
+    return chunks.slice(0, 12);
+  }
+
+  function analyzeLongText(text) {
+    if (String(text || "").length < 1200) return null;
+    const chunks = paragraphChunks(text);
+    if (chunks.length < 3) return null;
+    const scores = chunks.map(function (chunk) {
+      const base = baseProbabilities(chunk);
+      return metaProbability(base);
+    }).sort(function (a, b) { return b - a; });
+    const n = scores.length;
+    const top3 = scores.slice(0, Math.min(3, n)).reduce(function (a, b) { return a + b; }, 0) / Math.min(3, n);
+    return {
+      n: n,
+      max: scores[0],
+      top3: top3,
+      mean: scores.reduce(function (a, b) { return a + b; }, 0) / n,
+      aiChunks: scores.filter(function (score) { return score >= 0.68; }).length
+    };
+  }
+
   function buildRuleReasons(signals, lang) {
     const reasons = [];
     const aiPhrases = U.unique(signals.aiPhrases).slice(0, 3);
@@ -823,6 +864,9 @@
     if (settings.detectBots !== false && account.available) {
       score = U.clamp(score + (0.5 - account.trust) * 0.12, 0.01, 0.99);
     }
+    const longText = data.video ? null : analyzeLongText(text);
+    const paragraphSignal = !!(longText && longText.n >= 4 && longText.top3 >= 0.76 && longText.aiChunks >= 2);
+    if (paragraphSignal) score = Math.max(score, 0.68);
     if (hardAi) score = Math.max(score, 0.92);
     const punctuation = data.video ? null : singleSentencePunctuation(text, wordCount);
     if (punctuation) score = U.clamp(score + punctuation.delta, 0.01, 0.99);
@@ -841,6 +885,17 @@
         label: msg(
           "Явная AI-самоидентификация или отказ: «" + U.truncate(signals.hardAiPhrases[0], 80) + "»",
           "Explicit AI self-identification or refusal: “" + U.truncate(signals.hardAiPhrases[0], 80) + "”"
+        )
+      });
+    }
+    if (paragraphSignal) {
+      reasons.unshift({
+        kind: "paragraph",
+        side: "ai",
+        weight: Math.min(1, longText.top3),
+        label: msg(
+          "AI-фрагменты в длинном тексте: " + longText.aiChunks + " из " + longText.n + " абзацев, top-3 " + Math.round(longText.top3 * 100) + "%",
+          "AI fragments in long text: " + longText.aiChunks + " of " + longText.n + " paragraphs, top-3 " + Math.round(longText.top3 * 100) + "%"
         )
       });
     }
@@ -951,7 +1006,7 @@
     }
 
     return {
-      version: "0.3.5",
+      version: "0.4.0",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,
@@ -963,6 +1018,7 @@
       trustSuppressed: trustSuppressed,
       balanceSuppressed: balanceSuppressed,
       evidence: evidence,
+      longText: longText,
       reasons: reasons.slice(0, 7),
       signals: signals,
       base: { word: base.word, char: base.char, style: base.style },

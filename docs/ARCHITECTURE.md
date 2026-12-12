@@ -45,7 +45,7 @@
 
 ### `src/content/`
 
-- `adapters.js` — пять адаптеров: x, reddit, youtube, google, demo. Возвращают унифицированный объект `{text, author, authorMeta, images, video, id, element}`. Reddit-адаптер обрабатывает и `shreddit-post`, и `shreddit-comment`: комментарии сканируются как отдельные элементы с теми же метками и панелью.
+- `adapters.js` — шесть адаптеров: x, reddit, youtube, google, vk, demo. Возвращают унифицированный объект `{text, author, authorMeta, images, video, id, element}`. Reddit-адаптер обрабатывает и `shreddit-post`, и `shreddit-comment`: комментарии сканируются как отдельные элементы с теми же метками и панелью. VK-адаптер работает по видимому DOM (`.wall_item`, `.post`, `.reply`, `.wall_post_text`, `.reply_text`), селекторы best-effort и могут требовать обновления после редизайна.
 - `content.js` — поиск элементов, очередь, кэш по hash текста, whitelist, статистика, обработка SPA-навигации и изменения настроек.
 
 ### P2P-метки

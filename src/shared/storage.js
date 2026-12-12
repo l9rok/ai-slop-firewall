@@ -12,7 +12,7 @@
   const DEFAULT_SETTINGS = {
     enabled: true,
     language: "ru",
-    sites: { x: true, reddit: true, youtube: true, google: true, demo: true },
+    sites: { x: true, reddit: true, youtube: true, google: true, vk: true, demo: true },
     sensitivity: 60,
     action: "label",
     showConfidence: true,
@@ -340,7 +340,7 @@
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.3.5",
+        version: "0.4.0",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },

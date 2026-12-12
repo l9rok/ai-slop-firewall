@@ -10,6 +10,7 @@
     reddit: "Reddit",
     youtube: "YouTube",
     google: "Google",
+    vk: "VK",
     demo: "Demo"
   };
 
@@ -117,6 +118,7 @@
     if (host === "x.com" || host === "twitter.com") return { key: "x", name: PLATFORMS.x };
     if (host === "reddit.com" || host.endsWith(".reddit.com")) return { key: "reddit", name: PLATFORMS.reddit };
     if (host === "youtube.com" || host.endsWith(".youtube.com") || host === "youtu.be") return { key: "youtube", name: PLATFORMS.youtube };
+    if (host === "vk.com" || host.endsWith(".vk.com") || host === "vk.ru" || host.endsWith(".vk.ru")) return { key: "vk", name: PLATFORMS.vk };
     if (/google\.[a-z.]+$/.test(host) || host === "google.com") {
       if (location.pathname.indexOf("/search") === 0 || location.pathname.indexOf("/webhp") === 0) return { key: "google", name: PLATFORMS.google };
     }
@@ -280,6 +282,128 @@
     if (!data.text || data.text.length < 2) return true;
     if (U.isPromotedText(el.innerText)) return true;
     if (/\bpromoted\b|\bреклама\b/i.test((el.innerText || "").slice(0, 120))) return true;
+    return false;
+  }
+
+  // -------------------------------------------------------------------------
+  // VK
+  // -------------------------------------------------------------------------
+
+  const VK_POST_SELECTOR = ".wall_item, .post, div[data-post-id], div[data-testid='post']";
+  const VK_COMMENT_SELECTOR = ".reply, .wall_reply, .reply_item, div[data-testid='reply']";
+
+  function hasAncestor(el, selector) {
+    let parent = el && el.parentElement;
+    while (parent) {
+      if (parent.matches && parent.matches(selector)) return true;
+      parent = parent.parentElement;
+    }
+    return false;
+  }
+
+  function vkItems(root) {
+    const posts = Array.from(root.querySelectorAll(VK_POST_SELECTOR)).filter(function (el) {
+      return !hasAncestor(el, VK_POST_SELECTOR);
+    });
+    const comments = Array.from(root.querySelectorAll(VK_COMMENT_SELECTOR)).filter(function (el) {
+      return !hasAncestor(el, VK_COMMENT_SELECTOR);
+    });
+    return dedupe(posts.concat(comments));
+  }
+
+  function vkExtract(el) {
+    const isComment = !!(el.matches && el.matches(VK_COMMENT_SELECTOR)) ||
+      !!el.querySelector(".wall_reply_text, .reply_text");
+    let text = txt(el, [
+      ".wall_post_text",
+      ".post__text",
+      ".wall_text",
+      ".reply_text",
+      ".wall_reply_text",
+      "[data-testid='post-text']",
+      ".post_text"
+    ]);
+    if (!text) text = (el.innerText || "").trim();
+    if (text.length > 2500) text = text.slice(0, 2500);
+    const author = txt(el, [
+      ".post_author",
+      ".wall_signed",
+      ".reply_author",
+      ".author a",
+      ".author",
+      "[data-testid='post-author']"
+    ]);
+    const authorLink = firstMatch(el, [
+      ".post_author a[href]",
+      ".reply_author a[href]",
+      ".author a[href]",
+      "a[href^='/id']"
+    ]);
+    let handle = "";
+    if (authorLink) {
+      try {
+        const path = new URL(authorLink.href, location.href).pathname.replace(/^\/+/, "").split("/")[0];
+        if (path && !/^(wall|feed|video|photo|club|public|away|login|search)$/i.test(path)) handle = path;
+      } catch (_) {}
+    }
+    const avatar = firstMatch(el, [
+      ".post_author img",
+      ".reply_author img",
+      ".author img",
+      ".post_image img",
+      "img[src*='userapi.com']"
+    ]);
+    const avatarSrc = avatar ? (avatar.currentSrc || avatar.src || "") : "";
+    const images = extractImages(el, [
+      ".wall_photo img",
+      ".page_post_sized_thumbs img",
+      ".post__media img",
+      ".wall_text img",
+      ".reply_text img",
+      "a[href*='photo'] img"
+    ], function (img) {
+      return (img.naturalWidth || img.width || 0) >= 80;
+    });
+    const videoEl = el.querySelector("video, .videobox, .video_thumb, .page_post_sized_thumbs a[href*='video']");
+    const video = videoEl ? {
+      title: text.slice(0, 200),
+      description: text,
+      disclosure: "",
+      channel: author || handle,
+      thumbnail: images[0] || null
+    } : null;
+    const published = txt(el, [".rel_date", ".post_date", ".published", ".reply_date", "time"]);
+    const postAgeDays = U.parseAgeDays(published);
+    const rawId = attr(el, "data-post-id") || attr(el, "data-id") || attr(el, "id");
+    const id = rawId ? "vk-" + String(rawId).replace(/[^\w-]/g, "").slice(0, 80) : "vk-" + U.hashText(text);
+    return {
+      platform: PLATFORMS.vk,
+      id: id,
+      text: text,
+      analysisText: text,
+      author: author || handle,
+      authorName: author || handle,
+      authorMeta: {
+        handle: handle,
+        name: author || handle,
+        postAgeDays: postAgeDays,
+        verified: !!el.querySelector(".verified, .ic_verified, [data-testid='verified']"),
+        defaultAvatar: /camera_|no_avatar|deactivated/i.test(avatarSrc),
+        hasAvatar: !!avatarSrc,
+        avatarSrc: avatarSrc,
+        bio: ""
+      },
+      images: images,
+      video: video,
+      postAgeDays: postAgeDays,
+      isComment: isComment,
+      element: el
+    };
+  }
+
+  function vkShouldSkip(el, data) {
+    if (!data || !data.text || data.text.length < 2) return true;
+    if (/\b(реклама|промо|promoted|sponsored)\b/i.test((el.innerText || "").slice(0, 120))) return true;
     return false;
   }
 
@@ -495,6 +619,7 @@
     if (site === "reddit") return redditItems(root);
     if (site === "youtube") return youtubeItems(root);
     if (site === "google") return googleItems(root);
+    if (site === "vk") return vkItems(root);
     if (site === "demo") return demoItems(root);
     return [];
   };
@@ -504,6 +629,7 @@
     if (site === "reddit") return redditExtract(el);
     if (site === "youtube") return youtubeExtract(el);
     if (site === "google") return googleExtract(el, index || 0);
+    if (site === "vk") return vkExtract(el);
     if (site === "demo") return demoExtract(el);
     return null;
   };
@@ -513,6 +639,7 @@
     if (site === "reddit") return redditShouldSkip(el, data);
     if (site === "youtube") return youtubeShouldSkip(el, data);
     if (site === "google") return googleShouldSkip(el, data);
+    if (site === "vk") return vkShouldSkip(el, data);
     if (site === "demo") return demoShouldSkip(el, data);
     return false;
   };

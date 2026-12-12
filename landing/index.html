@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AI-Slop Firewall — адблок для AI-мусора</title>
-  <meta name="description" content="AI-Slop Firewall помечает AI-текст, картинки, видео и ботов в X, Reddit, YouTube и Google. Локально, с объяснениями и белым списком авторов.">
+  <meta name="description" content="AI-Slop Firewall помечает AI-текст, картинки, видео и ботов в X, Reddit, YouTube, VK и Google. Локально, с объяснениями и белым списком авторов.">
   <link rel="icon" type="image/png" href="../src/assets/icons/icon32.png">
   <link rel="stylesheet" href="landing.css">
 </head>
@@ -42,7 +42,7 @@
           <a class="btn ghost big" href="#how">Как это работает</a>
         </div>
         <div class="platforms">
-          <span>X / Twitter</span><span>Reddit</span><span>YouTube</span><span>Google</span>
+          <span>X / Twitter</span><span>Reddit</span><span>YouTube</span><span>VK</span><span>Google</span>
         </div>
         <div class="hero-stats">
           <div><b>3</b><span>класса: AI / человек / неизвестно</span></div>
@@ -228,9 +228,9 @@
     <section id="faq" class="section">
       <div class="section-head"><div class="kicker">FAQ</div><h2>Коротко о главном</h2></div>
       <div class="faq">
-        <details open><summary>Насколько точен детектор?</summary><p>На смешанном тесте — около 76% accuracy и 85% ROC-AUC. На внешнем наборе MAGE — около 65% accuracy. Это означает ложные срабатывания. Поэтому по умолчанию включается «только метка», есть класс «неизвестно», причины и белый список.</p></details>
+        <details open><summary>Насколько точен детектор?</summary><p>На смешанном тесте с короткими и длинными текстами — около 74% accuracy и 82% ROC-AUC. На внешнем наборе MAGE — около 66% accuracy. Это означает ложные срабатывания. Поэтому по умолчанию включается «только метка», есть класс «неизвестно», причины и белый список.</p></details>
         <details><summary>Вы отправляете мой текст на сервер?</summary><p>Нет. В MVP всё считается в браузере. Настройки, статистика и фидбек хранятся локально. Opt-in очередь агрегатов не содержит текста и никуда не уходит.</p></details>
-        <details><summary>Где работает?</summary><p>X/Twitter, Reddit, YouTube и Google Search. Расширения для Chromium (Edge/Chrome) и Firefox. Telegram, VK и Instagram — в roadmap.</p></details>
+        <details><summary>Где работает?</summary><p>X/Twitter, Reddit, YouTube, VK и Google Search. Расширения для Chromium (Edge/Chrome) и Firefox. VK-адаптер работает по видимому DOM и может требовать обновления селекторов после редизайна. Telegram и Instagram — в roadmap.</p></details>
         <details><summary>Это заменит uBlock?</summary><p>Нет. uBlock блокирует домены и рекламу. AI-Slop Firewall оценивает отдельный пост/результат и объясняет оценку. Они дополняют друг друга.</p></details>
         <details><summary>Почему картинки только по метаданным?</summary><p>DOM не всегда отдаёт C2PA/EXIF. В MVP используем подписи, URL, alt, размеры и контекст. Визуальный классификатор — следующий этап.</p></details>
         <details><summary>Можно ли использовать это, чтобы обвинять авторов?</summary><p>Нет. Это вероятностная метка, а не доказательство. Продукт специально не скрывает по умолчанию и показывает причины, чтобы снизить вред от ложных срабатываний.</p></details>
@@ -245,7 +245,7 @@
         <p>Расширение уже собрано. Нужен Chromium-браузер (Edge подойдёт) или Firefox. Установка занимает минуту.</p>
       </div>
       <div class="install-grid">
-        <div class="card"><h3>Chromium / Edge</h3><ol><li>Откройте <code>edge://extensions</code> или <code>chrome://extensions</code>.</li><li>Включите «Режим разработчика».</li><li>«Загрузить распакованное» → папка <code>dist/chrome</code>.</li><li>Откройте X, Reddit, YouTube или Google.</li></ol></div>
+        <div class="card"><h3>Chromium / Edge</h3><ol><li>Откройте <code>edge://extensions</code> или <code>chrome://extensions</code>.</li><li>Включите «Режим разработчика».</li><li>«Загрузить распакованное» → папка <code>dist/chrome</code>.</li><li>Откройте X, Reddit, YouTube, VK или Google.</li></ol></div>
         <div class="card"><h3>Firefox</h3><ol><li>Откройте <code>about:debugging</code>.</li><li>«This Firefox» → «Load Temporary Add-on».</li><li>Выберите <code>dist/firefox/manifest.json</code>.</li><li>Откройте поддерживаемый сайт.</li></ol></div>
       </div>
       <div class="install-actions">

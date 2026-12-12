@@ -4,8 +4,8 @@
   const S = globalThis.AISlopStorage;
   const I = globalThis.AISlopI18n;
   const U = globalThis.AISlopUtils;
-  const SITES = ["x", "reddit", "youtube", "google"];
-  const SITE_LABELS = { x: "siteX", reddit: "siteReddit", youtube: "siteYoutube", google: "siteGoogle" };
+  const SITES = ["x", "reddit", "youtube", "google", "vk"];
+  const SITE_LABELS = { x: "siteX", reddit: "siteReddit", youtube: "siteYoutube", google: "siteGoogle", vk: "siteVk" };
 
   let settings = null;
   let stats = null;

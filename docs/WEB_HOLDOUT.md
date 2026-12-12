@@ -30,6 +30,8 @@ python tools/eval_web_holdout.py
 
 `tools/data/` в git не входит: полные тексты не публикуются. Скрипт воспроизводит выборку из `mage_test.csv`, если файл скачан по ссылке выше.
 
+Для CI добавлен небольшой **фиксированный** fixture `tests/fixtures/web-holdout.json` (14 human + 10 AI, короткие и длинные тексты, безопасные темы) и страница `tests/web-holdout.test.html`. Это regression guard, а не независимый бенчмарк: см. `tests/fixtures/README.md`.
+
 ## Результаты
 
 | Набор | strict | human | AI | human→AI |

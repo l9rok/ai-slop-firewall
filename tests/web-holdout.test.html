@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Web holdout regression</title>
+<style>
+body{font:13px system-ui;background:#0b0f14;color:#e5e7eb;padding:20px}
+table{border-collapse:collapse;width:100%;max-width:1100px}
+td,th{border-bottom:1px solid #24303d;padding:5px;text-align:left;vertical-align:top}
+th{color:#8b98a9;font-size:10px;text-transform:uppercase}
+.ok{color:#22c55e;font-weight:700}.bad{color:#f87171;font-weight:700}.muted{color:#8b98a9}
+</style></head>
+<body>
+<div id="status">running</div>
+<table><thead><tr><th>#</th><th>True</th><th>Pred</th><th>Score</th><th>Result</th><th>Band</th><th>Source</th></tr></thead><tbody id="rows"></tbody></table>
+<script src="../src/shared/lexicon.js"></script>
+<script src="../src/shared/model.js"></script>
+<script src="../src/shared/utils.js"></script>
+<script src="../src/shared/features.js"></script>
+<script src="../src/shared/detector.js"></script>
+<script>
+(function () {
+  "use strict";
+  const MIN_STRICT = 17;
+  const MAX_HUMAN_AS_AI = 2;
+
+  fetch("fixtures/web-holdout.json").then(function (response) {
+    if (!response.ok) throw new Error("fixture HTTP " + response.status);
+    return response.json();
+  }).then(function (items) {
+    const D = globalThis.AISlopDetector;
+    const rows = document.getElementById("rows");
+    let strict = 0;
+    let humanOk = 0;
+    let aiOk = 0;
+    let humanAsAi = 0;
+    let aiAsHuman = 0;
+    items.forEach(function (item, index) {
+      const result = D.analyze({
+        text: item.text,
+        settings: { sensitivity: 60, detectBots: true, detectImages: true }
+      });
+      const ok = result.label === item.label;
+      if (ok) strict++;
+      if (item.label === "human" && result.label === "human") humanOk++;
+      if (item.label === "ai" && result.label === "ai") aiOk++;
+      if (item.label === "human" && result.label === "ai") humanAsAi++;
+      if (item.label === "ai" && result.label === "human") aiAsHuman++;
+      const tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + (index + 1) + "</td><td>" + item.label + "</td><td>" + result.label +
+        "</td><td>" + Math.round(result.score * 100) + "%</td><td class='" + (ok ? "ok" : "bad") +
+        "'>" + (ok ? "PASS" : "FAIL") + "</td><td>" + item.band + "</td><td class='muted'>" + item.source + "</td>";
+      rows.appendChild(tr);
+    });
+    const pass = strict >= MIN_STRICT && humanAsAi <= MAX_HUMAN_AS_AI;
+    const summary = "strict " + strict + "/" + items.length + " · human " + humanOk + "/" +
+      items.filter(function (x) { return x.label === "human"; }).length + " · AI " + aiOk + "/" +
+      items.filter(function (x) { return x.label === "ai"; }).length + " · human→AI " + humanAsAi;
+    const status = document.getElementById("status");
+    status.textContent = (pass ? "PASS " : "FAIL ") + summary;
+    status.style.color = pass ? "#22c55e" : "#f87171";
+    document.body.setAttribute("data-status", pass ? "PASS" : "FAIL");
+    document.body.setAttribute("data-strict", String(strict));
+    document.body.setAttribute("data-total", String(items.length));
+    document.body.setAttribute("data-human-ok", String(humanOk));
+    document.body.setAttribute("data-ai-ok", String(aiOk));
+    document.body.setAttribute("data-human-as-ai", String(humanAsAi));
+    document.body.setAttribute("data-ai-as-human", String(aiAsHuman));
+    document.title = (pass ? "PASS " : "FAIL ") + strict + "/" + items.length;
+  }).catch(function (error) {
+    const status = document.getElementById("status");
+    status.textContent = "ERROR: " + error.message;
+    status.style.color = "#f87171";
+    document.body.setAttribute("data-status", "ERROR");
+  });
+})();
+</script>
+</body></html>

@@ -3,8 +3,8 @@
 
   const S = globalThis.AISlopStorage;
   const I = globalThis.AISlopI18n;
-  const SITES = ["x", "reddit", "youtube", "google"];
-  const SITE_LABELS = { x: "siteX", reddit: "siteReddit", youtube: "siteYoutube", google: "siteGoogle" };
+  const SITES = ["x", "reddit", "youtube", "google", "vk"];
+  const SITE_LABELS = { x: "siteX", reddit: "siteReddit", youtube: "siteYoutube", google: "siteGoogle", vk: "siteVk" };
 
   let settings = null;
   let stats = null;
@@ -108,6 +108,7 @@
       if (host === "x.com" || host === "twitter.com") site = "x";
       else if (host === "reddit.com" || host.endsWith(".reddit.com")) site = "reddit";
       else if (host === "youtube.com" || host.endsWith(".youtube.com")) site = "youtube";
+      else if (host === "vk.com" || host.endsWith(".vk.com") || host === "vk.ru" || host.endsWith(".vk.ru")) site = "vk";
       else if (/google\.[a-z.]+$/.test(host)) site = "google";
       if (!site) {
         el.textContent = t("popupUnsupported");

@@ -30,6 +30,20 @@ with the dataset licenses.
   training; the `test` split was held out for evaluation.
 - Paper: Li et al., "MAGE: Machine-generated Text Detection in the Wild", 2023. arXiv:2305.13242.
 
+## RAID — Robust AI Detection benchmark
+
+- URL: https://huggingface.co/datasets/liamdugan/raid
+- License: MIT
+- Used for: a small long-form human/AI sample (books, news, abstracts, poetry),
+  with `attack=none`; internal 70/15/15 train/validation/test split.
+- Paper: Dugan et al., "RAID: A Shared Benchmark for Robust Evaluation of Machine-Generated Text Detectors", ACL 2024.
+
+## Test fixture
+
+`tests/fixtures/web-holdout.json` contains a small curated subset from MAGE
+test (Apache-2.0) and RAID (MIT). It is a fixed regression fixture, not a
+training corpus. See `tests/fixtures/README.md` for source details.
+
 ## Model
 
 `src/shared/model.js` is a derivative work produced by `tools/train_model.py`
