@@ -174,7 +174,7 @@
 
   function trustedResult(text, hash) {
     return {
-      version: "0.2.0",
+      version: "0.3.0",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -223,6 +223,7 @@
       } else {
         result = D.analyze({
           text: text,
+          analysisText: data.analysisText,
           author: data.author,
           authorMeta: data.authorMeta,
           images: settings.detectImages === false ? [] : data.images,

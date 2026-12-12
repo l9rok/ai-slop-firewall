@@ -146,6 +146,26 @@
       const sentenceOk = !!(enAi.deep && enAi.deep.sentences && enAi.deep.sentences.length >= 1);
       add("Sentence highlights", "true", String(sentenceOk), null, enAi.deep && enAi.deep.sentences ? enAi.deep.sentences.map(function (s) { return s.side + ":" + Math.round(s.score * 100); }).join(", ") : "missing");
 
+      const trusted = D.analyze({
+        text: "In today's fast-paced world, it's important to note that AI is a comprehensive game-changer. Moreover, leverage robust solutions. In conclusion, unlock your potential.",
+        authorMeta: {
+          handle: "trusted_author",
+          name: "Trusted Author",
+          ageDays: 1200,
+          verified: true,
+          postsInFeed: 1,
+          localHistory: { seen: 3, ai: 0, human: 2 }
+        },
+        settings: { sensitivity: 60, detectBots: true, detectImages: true }
+      });
+      add(
+        "Trusted account suppresses AI",
+        "true",
+        String(!!trusted.trustSuppressed && trusted.label === "unknown"),
+        trusted.score,
+        "accountTrust=" + (trusted.account ? trusted.account.trust : "missing") + " label=" + trusted.label
+      );
+
       const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];
       const probsOk = probs.every(function (p) { return Number.isFinite(p) && p >= 0 && p <= 1; });
       add("Base probabilities finite", "true", String(probsOk), null, JSON.stringify(enAi.base));

@@ -357,15 +357,18 @@
     const reasons = [];
     let trust = 0.5;
     let available = false;
+    const knownAgeDays = m.ageDays != null
+      ? Number(m.ageDays)
+      : (history && history.ageDays != null ? Number(history.ageDays) : null);
 
     if (m.verified) {
       trust += 0.2;
       available = true;
       reasons.push({ side: "human", label: msg("Аккаунт верифицирован", "Verified account") });
     }
-    if (m.ageDays != null) {
+    if (knownAgeDays != null) {
       available = true;
-      const days = Number(m.ageDays);
+      const days = knownAgeDays;
       if (days >= 730) {
         trust += 0.25;
         reasons.push({ side: "human", label: msg("Аккаунт старше 2 лет", "Account older than 2 years") });
@@ -439,13 +442,13 @@
       reasons.push({ side: "human", label: msg("Автор в белом списке", "Author is whitelisted") });
     }
     trust = U.clamp(trust, 0, 1);
-    const label = trust >= 0.65 ? "trusted" : trust <= 0.35 ? "suspicious" : "neutral";
+    const label = trust >= 0.60 ? "trusted" : trust <= 0.35 ? "suspicious" : "neutral";
     return {
       available: available,
       trust: trust,
       label: label,
       reasons: reasons.slice(0, 7),
-      ageDays: m.ageDays != null ? Number(m.ageDays) : null,
+      ageDays: knownAgeDays,
       postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
       verified: !!m.verified,
       defaultAvatar: !!m.defaultAvatar,
@@ -502,12 +505,14 @@
     return { score: score, label: label, reasons: reasons.slice(0, 3) };
   }
 
-  function analyzeVideo(video, postText) {
+  function analyzeVideo(video, postText, account) {
     const vid = video || {};
     const reasons = [];
     let score = 0;
+    // Title is intentionally excluded: YouTube is judged by the thumbnail,
+    // channel history and upload frequency, not by clickbait titles.
     const hay = (
-      String(vid.title || "") + " " + String(vid.description || "") + " " +
+      String(vid.description || "") + " " +
       String(vid.disclosure || "") + " " + String(vid.transcript || "") + " " + String(postText || "")
     ).toLowerCase().slice(0, 8000);
 
@@ -527,17 +532,17 @@
       reasons.push({ side: "video", label: msg("Видео помечено как AI в демо-данных", "Video is marked as AI in the demo data") });
     }
 
-    const textForModel = [vid.title, vid.description, vid.transcript].filter(Boolean).join("\n").trim();
+    const textForModel = [vid.description, vid.transcript].filter(Boolean).join("\n").trim();
     if (textForModel.length >= 30) {
       const base = baseProbabilities(textForModel);
       const p = metaProbability(base);
       if (p >= 0.58) {
-        score += Math.min(0.24, (p - 0.5) * 0.6);
+        score += Math.min(0.12, (p - 0.5) * 0.35);
         reasons.push({
           side: "video",
           label: msg(
-            "Текст видео похож на AI: " + Math.round(p * 100) + "%",
-            "Video text looks AI-like: " + Math.round(p * 100) + "%"
+            "Описание/транскрипт похож на AI: " + Math.round(p * 100) + "%",
+            "Description/transcript looks AI-like: " + Math.round(p * 100) + "%"
           )
         });
       } else if (p <= 0.32) {
@@ -568,9 +573,34 @@
     if (vid.thumbnail) {
       const thumb = analyzeImage(vid.thumbnail, postText);
       if (thumb.label === "ai") {
-        score += 0.12;
-        reasons.push({ side: "video", label: msg("Превью похоже на AI-изображение", "Thumbnail looks AI-generated") });
+        score += 0.3;
+        reasons.push({ side: "video", label: msg("Обложка похожа на AI-изображение", "Thumbnail looks AI-generated") });
       }
+    }
+
+    if (account) {
+      if (account.ageDays != null) {
+        if (account.ageDays < 30) {
+          score += 0.2;
+          reasons.push({ side: "video", label: msg("Канал младше 30 дней", "Channel younger than 30 days") });
+        } else if (account.ageDays < 90) {
+          score += 0.1;
+          reasons.push({ side: "video", label: msg("Канал младше 90 дней", "Channel younger than 90 days") });
+        } else if (account.ageDays >= 365) {
+          score -= 0.08;
+        }
+      }
+      if (account.postsInFeed >= 8) {
+        score += 0.15;
+        reasons.push({ side: "video", label: msg("Очень частая выдача роликов канала", "Very high channel upload frequency in the feed") });
+      } else if (account.postsInFeed >= 4) {
+        score += 0.08;
+      }
+      if (account.localHistory && account.localHistory.seen >= 5) {
+        score += 0.08;
+        reasons.push({ side: "video", label: msg("Много роликов этого канала в локальной истории", "Many videos from this channel in local history") });
+      }
+      if (account.trust >= 0.60) score -= 0.15;
     }
 
     score = U.clamp(score, 0, 1);
@@ -668,13 +698,15 @@
   NS.analyze = function (input) {
     const data = input || {};
     const settings = data.settings || {};
-    const text = U.normalizeText(data.text || "");
-    const lang = U.detectLang(text);
+    const displayText = U.normalizeText(data.text || "");
+    const source = data.analysisText != null ? data.analysisText : (data.text || "");
+    const text = U.normalizeText(source || "");
+    const lang = U.detectLang(text || displayText);
     const words = tokenizeWords(text);
     const wordCount = words.length;
     const base = baseProbabilities(text);
     const signals = F.lexiconSignals(text);
-    const bot = settings.detectBots === false ? { score: 0, label: "unknown", reasons: [] } : analyzeBot(data.authorMeta, text);
+    const bot = settings.detectBots === false ? { score: 0, label: "unknown", reasons: [] } : analyzeBot(data.authorMeta, displayText);
     const account = buildAccount(data.authorMeta, bot, data.trusted);
     let score = metaProbability(base);
     if (wordCount < 6) score = shortTextAdjust(score, wordCount);
@@ -700,7 +732,7 @@
     let label = wordCount < 3 ? "unknown" : labelForScore(score, thr);
     const reasons = [];
 
-    if (wordCount < 6) {
+    if (wordCount < 6 && !data.video) {
       reasons.push({
         kind: "short",
         side: "unknown",
@@ -715,7 +747,7 @@
     const images = (data.images || []).map(function (img) {
       return Object.assign({}, img, { analysis: analyzeImage(img, text) });
     });
-    const video = data.video ? Object.assign({}, data.video, { analysis: analyzeVideo(data.video, text) }) : null;
+    const video = data.video ? Object.assign({}, data.video, { analysis: analyzeVideo(data.video, text, account) }) : null;
 
     if (video && video.analysis && video.analysis.label === "ai") {
       score = Math.max(score, 0.7);
@@ -735,24 +767,51 @@
       label = "bot";
     }
 
+    let trustSuppressed = false;
+    if (account.trust >= 0.60 && label === "ai") {
+      trustSuppressed = true;
+      label = "unknown";
+      score = Math.min(score, 0.5);
+      if (video && video.analysis) video.analysis.suppressed = true;
+      for (let i = reasons.length - 1; i >= 0; i--) {
+        if (reasons[i].kind === "video") reasons.splice(i, 1);
+      }
+      reasons.unshift({
+        kind: "trust",
+        side: "unknown",
+        weight: 1,
+        label: msg(
+          "Доверие аккаунта " + Math.round(account.trust * 100) + "% — AI-метка подавлена",
+          "Account trust " + Math.round(account.trust * 100) + "% — AI label suppressed"
+        )
+      });
+    }
+
     const confidence = label === "ai" ? score : label === "human" ? 1 - score : 0;
-    const summary = {
+    let summary = {
       ai: msg("Вероятно, AI-текст", "Likely AI-generated text"),
       human: msg("Похоже на человека", "Looks human-written"),
       unknown: msg("Недостаточно сигналов", "Not enough signal"),
       bot: msg("Похоже на бота", "Looks like a bot")
     }[label];
+    if (trustSuppressed) {
+      summary = msg(
+        "Аккаунт доверенный — AI-метка подавлена",
+        "Trusted account — AI label suppressed"
+      );
+    }
 
     return {
-      version: "0.2.0",
-      text: text,
-      hash: U.hashText(text),
+      version: "0.3.0",
+      text: displayText,
+      hash: U.hashText(displayText || text),
       lang: lang,
       score: score,
       confidence: confidence,
       label: label,
       thresholds: thr,
       summary: summary,
+      trustSuppressed: trustSuppressed,
       reasons: reasons.slice(0, 7),
       signals: signals,
       base: { word: base.word, char: base.char, style: base.style },

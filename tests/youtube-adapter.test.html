@@ -25,6 +25,10 @@
       title.id = "video-title";
       title.textContent = "AI Revolution 2026";
       video.appendChild(title);
+      const desc = document.createElement("div");
+      desc.id = "description-text";
+      desc.textContent = "A calm cooking video with a human host.";
+      video.appendChild(desc);
       const thumb = document.createElement("img");
       thumb.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='180'%3E%3C/svg%3E";
       thumb.width = 320; thumb.height = 180;
@@ -47,6 +51,11 @@
       check("video text", data && data.text.indexOf("AI Revolution") !== -1, data && data.text);
       check("video has video object", !!(data && data.video && data.video.title), data && data.video && data.video.title);
       check("video platform", data && data.platform === "YouTube", data && data.platform);
+      check(
+        "analysisText excludes title",
+        data && data.analysisText.indexOf("AI Revolution") === -1 && data.analysisText.indexOf("cooking") !== -1,
+        data && data.analysisText
+      );
 
       const passed = results.filter(Boolean).length;
       const status = document.getElementById("status");

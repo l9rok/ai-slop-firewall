@@ -23,6 +23,8 @@ AI-Slop Firewall помечает контент в лентах и поиске
 - **P2P-метки** — подписанные метки от доверенных пользователей без сервера.
 - **Локально** — текст и изображения не покидают браузер.
 
+Если **доверие аккаунта ≥ 60%**, AI-метка подавляется: показывается «Доверенный», а не «AI». Это защита от ложных обвинений старых/верифицированных авторов.
+
 По умолчанию расширение **ничего не скрывает**: только ставит метку. Блюр, сворачивание и скрытие включаются в настройках.
 
 **Демо без установки:** [`src/demo/index.html`](src/demo/index.html) или `demo.cmd` → `http://127.0.0.1:8765/src/demo/index.html`.
@@ -31,13 +33,13 @@ AI-Slop Firewall помечает контент в лентах и поиске
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.2.0):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.0):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.2.0/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.0/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 
@@ -117,7 +119,7 @@ Firefox-пакет собран, но вживую не тестировался
 | Google Search | органические результаты | — |
 | Демо-стенд | локальные карточки | — |
 
-На YouTube комментарии намеренно исключены: проверяются только видео (disclosure, название, описание, канал, транскрипт, превью) и аккаунт канала.
+На YouTube комментарии намеренно исключены, а **название видео не участвует в оценке**. Учитываются обложка, disclosure, описание/транскрипт (слабо), возраст канала (если виден на странице канала или уже сохранён локально), частота роликов и локальная история. Возраст канала подхватывается при посещении его страницы, если YouTube показывает `Joined`.
 
 ### Метрики модели
 
@@ -146,9 +148,10 @@ Firefox-пакет собран, но вживую не тестировался
 
 - Детектор ошибается, особенно на коротких постах, иронии и формальном человеческом тексте.
 - **Объём текста и число абзацев не используются как аргумент AI** — только справочная строка.
-- Возраст аккаунта часто недоступен в ленте; расширение честно пишет «неизвестен» и не подменяет его возрастом поста.
+- Возраст аккаунта часто недоступен в ленте; расширение честно пишет «неизвестен» и не подменяет его возрастом поста. Возраст канала подхватывается только если он виден на странице канала.
 - P2P в MVP — подписанные bundle/код, не live-WebRTC. Импорт автоматический, передача вручную.
-- Видео анализируется по метаданным/тексту/транскрипту/превью; покадрового и аудио-анализа пока нет.
+- На YouTube название видео не оценивается; обложка анализируется по метаданным/контексту, без визуальной модели. Покадровый и аудио-анализ — roadmap.
+- Правило «доверие ≥ 60% подавляет AI» — сознательный компромисс: доверенный автор всё ещё может публиковать AI-контент.
 - DOM-селекторы платформ могут сломаться после редизайна; демо-стенд не зависит от них.
 - Firefox-пакет собран, но вживую не тестировался.
 - Не используй метки для травли или автоматических обвинений авторов.
@@ -190,10 +193,10 @@ python -m http.server 8765 --bind 127.0.0.1
 
 Затем:
 
-- `http://127.0.0.1:8765/tests/detector.test.html` — 21/21
+- `http://127.0.0.1:8765/tests/detector.test.html` — 22/22
 - `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer
 - `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
-- `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 5/5, комментарии исключены
+- `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке
 - `http://127.0.0.1:8765/tests/peer.test.html` — 6/6, ECDSA-подписи
 
 ### Модель

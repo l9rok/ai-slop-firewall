@@ -51,6 +51,37 @@
     }, 1500);
   }
 
+  function captureProfileAge() {
+    if (site !== "youtube") return;
+    const path = location.pathname || "";
+    if (!(path.indexOf("/@") === 0 || path.indexOf("/channel/") === 0 || path.indexOf("/c/") === 0)) return;
+    const body = (document.body.innerText || "").slice(0, 30000);
+    const match = body.match(/(?:Joined|Дата присоединения|Присоединился|Дата регистрации)\s*:?\s*([^\n]{4,50})/i);
+    if (!match) return;
+    const ageDays = U.parseAgeDays(match[1]);
+    if (ageDays == null) return;
+    const name = (
+      (document.querySelector("ytd-channel-name #text, h1 yt-formatted-string, h1") || {}).innerText ||
+      document.title.replace(/\s*-\s*YouTube\s*$/i, "")
+    ).trim();
+    if (!name) return;
+    const key = S.authorKey(site, name);
+    const entry = authorHistory[key] || {
+      seen: 0, ai: 0, human: 0, firstSeen: Date.now(), lastSeen: Date.now()
+    };
+    if (entry.ageDays === ageDays) return;
+    entry.ageDays = ageDays;
+    entry.ageSource = "profile";
+    entry.lastSeen = Date.now();
+    authorHistory[key] = entry;
+    scheduleAuthorHistorySave();
+    log("profile age", name, ageDays);
+    if (active) {
+      resetPage();
+      scan();
+    }
+  }
+
   function resetPage() {
     UI.removeAll();
     processed = new WeakSet();
@@ -118,7 +149,7 @@
 
   function trustedResult(text, hash) {
     return {
-      version: "0.2.0",
+      version: "0.3.0",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -197,6 +228,7 @@
       if (!result) {
         result = D.analyze({
           text: text,
+          analysisText: data.analysisText,
           author: data.author,
           authorMeta: data.authorMeta,
           images: settings.detectImages === false ? [] : data.images,
@@ -217,13 +249,15 @@
       if (peer) {
         const peerLabel = peer.label === "ai" ? "ai" : "human";
         const peerName = peer.peerName || peer.name || "пир";
+        const peerSuppressed = peerLabel === "ai" && result.account && result.account.trust >= 0.60;
         result.peer = {
           label: peerLabel,
           peerName: peerName,
           ts: peer.ts || null,
-          conflict: result.label !== "unknown" && result.label !== peerLabel
+          conflict: result.label !== "unknown" && result.label !== peerLabel,
+          suppressed: peerSuppressed
         };
-        if (result.label === "unknown") {
+        if (result.label === "unknown" && !peerSuppressed) {
           result.localLabel = result.label;
           result.label = peerLabel;
           result.score = peerLabel === "ai" ? 0.88 : 0.12;
@@ -400,6 +434,7 @@
     lastUrl = location.href;
     resetPage();
     scheduleScan();
+    setTimeout(captureProfileAge, 1800);
   }
 
   function startTimers() {
@@ -446,6 +481,7 @@
       bindObserver();
       startTimers();
       scan();
+      setTimeout(captureProfileAge, 1800);
       log("initialized");
     });
   }

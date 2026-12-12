@@ -223,7 +223,7 @@
   function labelText(entry) {
     const lang = langOf(entry);
     const result = entry.result;
-    if (entry.trusted) return I.t("badgeTrusted", lang);
+    if (entry.trusted || result.trustSuppressed) return I.t("badgeTrusted", lang);
     if (result.label === "ai") return I.t("badgeAi", lang);
     if (result.label === "human") return I.t("badgeHuman", lang);
     if (result.label === "bot") return I.t("badgeBot", lang);
@@ -232,7 +232,7 @@
 
   function displayScore(entry) {
     const result = entry.result;
-    if (entry.trusted) return null;
+    if (entry.trusted || result.trustSuppressed) return null;
     if (result.label === "ai") return result.score;
     if (result.label === "human") return 1 - result.score;
     if (result.label === "bot") return result.bot.score;
@@ -240,7 +240,7 @@
   }
 
   function colorFor(entry) {
-    if (entry.trusted) return COLORS.trusted;
+    if (entry.trusted || entry.result.trustSuppressed) return COLORS.trusted;
     if (entry.result.label === "ai") return COLORS.ai;
     if (entry.result.label === "human") return COLORS.human;
     if (entry.result.label === "bot") return COLORS.bot;
@@ -362,6 +362,7 @@
     return `<div class="section peer-section">
       <div class="section-title">${U.escapeHtml(t(entry, "peerTitle"))}</div>
       <div class="peer-box"><b>${U.escapeHtml(peer.peerName || "peer")}</b> · ${U.escapeHtml(label)}${U.escapeHtml(date)}</div>
+      ${peer.suppressed ? `<div class="peer-conflict">${U.escapeHtml(t(entry, "peerSuppressed"))}</div>` : ""}
       ${peer.conflict ? `<div class="peer-conflict">${U.escapeHtml(t(entry, "peerConflict"))}</div>` : ""}
       <div class="deep-note">${U.escapeHtml(t(entry, "peerNote"))}</div>
     </div>`;
@@ -403,7 +404,9 @@
 
     const videoAnalysis = showReasons && result.video && result.video.analysis;
     const videoHtml = videoAnalysis && videoAnalysis.label === "ai"
-      ? `<div class="section"><div class="section-title">${U.escapeHtml(t(entry, "videoSignals"))}</div><ul class="reasons">${reasonList(videoAnalysis.reasons, "ai", lang)}</ul><div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
+      ? `<div class="section"><div class="section-title">${U.escapeHtml(t(entry, "videoSignals"))}</div>${videoAnalysis.suppressed
+          ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSuppressed"))}</div>`
+          : `<ul class="reasons">${reasonList(videoAnalysis.reasons, "ai", lang)}</ul>`}<div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
       : "";
 
     const noReasons = showReasons && (!aiReasons.length && !humanReasons.length)
@@ -487,7 +490,7 @@
     const botMini = result.bot && result.bot.label === "bot" && !entry.trusted
       ? `<span class="bot-mini">${U.escapeHtml(I.t("badgeBot", lang))}</span>`
       : "";
-    const videoMini = result.video && result.video.analysis && result.video.analysis.label === "ai" && !entry.trusted
+    const videoMini = result.video && result.video.analysis && result.video.analysis.label === "ai" && !result.video.analysis.suppressed && !entry.trusted
       ? `<span class="video-mini">${U.escapeHtml(I.t("badgeVideo", lang))}</span>`
       : "";
     const peerMini = result.peer && !entry.trusted

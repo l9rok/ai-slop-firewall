@@ -333,6 +333,7 @@
       platform: PLATFORMS.youtube,
       id: id,
       text: text,
+      analysisText: isComment ? "" : [description, transcript].filter(Boolean).join("\n"),
       author: author,
       authorName: author,
       authorMeta: {
@@ -447,6 +448,7 @@
       platform: attr(el, "data-slop-platform") || PLATFORMS.demo,
       id: attr(el, "data-slop-id") || "demo-" + U.hashText(text),
       text: text,
+      analysisText: video ? [video.description, video.transcript].filter(Boolean).join("\n") : text,
       author: author || handle,
       authorName: author,
       authorMeta: {

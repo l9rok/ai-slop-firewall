@@ -121,7 +121,7 @@ def main() -> None:
 
     readme = DIST / "README.txt"
     readme.write_text(
-        "AI-Slop Firewall 0.2.0\n"
+        "AI-Slop Firewall 0.3.0\n"
         "=====================\n\n"
         "CHROMIUM / EDGE\n"
         "1. Open edge://extensions or chrome://extensions.\n"
