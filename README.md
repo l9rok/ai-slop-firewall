@@ -23,6 +23,7 @@ AI-Slop Firewall помечает контент в лентах и поиске
 - **Глубокий разбор** — видимый профиль текста, категории, согласие моделей и самые AI/человеческие предложения.
 - **Карточка аккаунта** — аватар, возраст, посты в ленте, доверие и локальная история; каждый блок можно скрыть в настройках.
 - **P2P-метки** — подписанные метки от доверенных пользователей без сервера.
+- **Все комментарии Reddit** — длинные ветки не обрезаются после первых 80 элементов.
 - **Локально** — текст и изображения не покидают браузер.
 
 Если **доверие аккаунта ≥ 60%**, AI-метка подавляется: показывается «Доверенный», а не «AI». Это защита от ложных обвинений старых/верифицированных авторов.
@@ -39,13 +40,13 @@ AI-метка ставится только когда **признаков AI �
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.3):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.4):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.3/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.3/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.3/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.4/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.4/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.4/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 

@@ -128,7 +128,7 @@
     return null;
   }
 
-  function dedupe(items) {
+  function dedupe(items, limit) {
     const out = [];
     const seen = new Set();
     items.forEach(function (el) {
@@ -137,7 +137,9 @@
       seen.add(el);
       out.push(el);
     });
-    return out.slice(0, 80);
+    // A limit of 0 means "no cap" (used for Reddit comments).
+    const capped = typeof limit === "number" ? limit : 80;
+    return capped > 0 ? out.slice(0, capped) : out;
   }
 
   // -------------------------------------------------------------------------
@@ -218,7 +220,9 @@
         items.push(el);
       });
     });
-    return dedupe(items);
+    // Threads can contain hundreds of comments. Do not stop at the generic
+    // feed cap; otherwise comments below the first 80 never get a label.
+    return dedupe(items, 0);
   }
 
   function redditExtract(el) {
