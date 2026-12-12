@@ -189,7 +189,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.3.4",
+      version: "0.3.5",
       text: text,
       hash: hash,
       lang: U.detectLang(text),

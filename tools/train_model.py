@@ -54,15 +54,17 @@ MODEL_JSON = DATA / "model.json"
 METRICS_MD = DOCS / "METRICS.md"
 
 SEED = 42
-MIN_LEN = 80
-MAX_LEN = 2500
+MIN_LEN = 24
+MAX_LEN = 8000
 HC3_TRAIN_ROWS = 6000
 HC3_VAL_ROWS = 1000
 HC3_TEST_ROWS = 1000
 COAT_TRAIN_PER_CLASS = 6000
 COAT_VAL_PER_CLASS = 1500
 COAT_TEST_PER_CLASS = 3000
-MAGE_TRAIN_PER_CLASS = 3000
+MAGE_SHORT_PER_CLASS = 1000
+MAGE_MEDIUM_PER_CLASS = 2000
+MAGE_LONG_PER_CLASS = 1000
 MAGE_PER_CLASS = 4000
 
 LEXICON = json.loads((ROOT / "tools" / "lexicon.json").read_text(encoding="utf-8"))
@@ -522,37 +524,86 @@ def dedupe_splits(splits: list[list[dict]]) -> tuple[list[list[dict]], int]:
     return result, removed
 
 
-def load_mage_train(per_class: int, rng: random.Random) -> list[dict]:
+def load_mage_train(rng: random.Random) -> list[dict]:
+    """Sample MAGE by length bands so short comments and long texts both appear."""
     path = DATA / "mage_train.csv"
     if not path.exists():
         return []
-    buckets: dict[int, list[tuple[str, str]]] = {0: [], 1: []}
-    seen = {0: 0, 1: 0}
+    quotas = {
+        "short": MAGE_SHORT_PER_CLASS,
+        "medium": MAGE_MEDIUM_PER_CLASS,
+        "long": MAGE_LONG_PER_CLASS,
+    }
+    buckets: dict[tuple[int, str], list[tuple[str, str]]] = {}
+    seen: dict[tuple[int, str], int] = {}
     for chunk in pd.read_csv(path, usecols=["text", "label", "src"], chunksize=20000):
         chunk = chunk.dropna(subset=["text", "label"])
-        chunk = chunk[chunk["text"].astype(str).str.len().between(MIN_LEN, 5000)]
+        chunk = chunk[chunk["text"].astype(str).str.len().between(MIN_LEN, MAX_LEN)]
         for raw, original_label in zip(chunk["text"].astype(str), chunk["label"].astype(int)):
             label = 1 - original_label  # MAGE: 1 = human, 0 = machine
-            if label not in buckets:
+            if label not in (0, 1):
                 continue
-            seen[label] += 1
-            bucket = buckets[label]
-            item = (raw, "mage:train")
-            if len(bucket) < per_class:
+            size = len(raw)
+            if size < 200:
+                band = "short"
+            elif size < 2500:
+                band = "medium"
+            else:
+                band = "long"
+            key = (label, band)
+            seen[key] = seen.get(key, 0) + 1
+            bucket = buckets.setdefault(key, [])
+            item = (raw, f"mage:train:{band}")
+            if len(bucket) < quotas[band]:
                 bucket.append(item)
             else:
-                j = rng.randrange(seen[label])
-                if j < per_class:
+                j = rng.randrange(seen[key])
+                if j < quotas[band]:
                     bucket[j] = item
     out: list[dict] = []
-    for label, items in buckets.items():
+    for (label, band), items in buckets.items():
         for raw, source in items:
             text = clean_text(raw)
             if MIN_LEN <= len(text) <= MAX_LEN:
                 out.append({"text": text, "label": label, "lang": "en", "source": source})
     rng.shuffle(out)
     print(f"mage train sample: {len(out):,} rows")
+    for label, name in ((1, "AI"), (0, "Human")):
+        counts = {band: len(buckets.get((label, band), [])) for band in quotas}
+        print(f"  {name}: {counts}")
     return out
+
+
+def load_raid_long() -> tuple[list[dict], list[dict], list[dict]]:
+    """Long-form human/AI texts sampled from RAID train (MIT)."""
+    path = DATA / "raid_long.jsonl"
+    if not path.exists():
+        print(f"warning: missing {path}; run tools/fetch_raid_long.py and tools/fetch_raid_human.py")
+        return [], [], []
+    rows: list[dict] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        text = clean_text(str(item.get("text") or ""))
+        if MIN_LEN <= len(text) <= MAX_LEN:
+            rows.append(
+                {
+                    "text": text,
+                    "label": int(item["label"] == "ai"),
+                    "lang": "en",
+                    "source": str(item.get("source") or "raid:long"),
+                }
+            )
+    rng = random.Random(SEED + 1)
+    rng.shuffle(rows)
+    train_end = int(len(rows) * 0.70)
+    val_end = int(len(rows) * 0.85)
+    train = rows[:train_end]
+    val = rows[train_end:val_end]
+    test = rows[val_end:]
+    print(f"raid long: {len(train)} train / {len(val)} val / {len(test)} test")
+    return train, val, test
 
 
 def prepare_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -575,7 +626,11 @@ def prepare_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     train += coat_train
     val += coat_val
     test += load_coat_test(COAT_TEST_PER_CLASS, rng)
-    train += load_mage_train(MAGE_TRAIN_PER_CLASS, rng)
+    train += load_mage_train(rng)
+    raid_train, raid_val, raid_test = load_raid_long()
+    train += raid_train
+    val += raid_val
+    test += raid_test
 
     (train, val, test), removed = dedupe_splits([train, val, test])
     rng.shuffle(train)
@@ -817,7 +872,7 @@ def export_model(artifacts: dict, y_test: np.ndarray, ood: dict) -> dict:
     overall = metrics(y_test, p_test)
 
     model = {
-        "version": "0.3.4",
+        "version": "0.3.5",
         "trainedAt": date.today().isoformat(),
         "languages": ["en", "ru"],
         "thresholds": {"ai": 0.65, "human": 0.35},
@@ -895,7 +950,7 @@ def write_metrics(
     lines = [
         "# Метрики модели AI-Slop Firewall",
         "",
-        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.3.4**.",
+        f"Обучено: **{date.today().isoformat()}**. Версия модели: **0.3.5**.",
         "",
         "Модель — демонстрационный, объяснимый гибрид TF-IDF + стилометрия. "
         "Это не production-детектор и не «детектор лжи»: вероятность всегда приблизительна.",
@@ -913,8 +968,9 @@ def write_metrics(
     lines += [
         "",
         "Источники: HC3 (English, CC-BY-SA-4.0), CoAT (Russian, Apache-2.0), "
-        "MAGE train (English, Apache-2.0) — добавлен в train для разнообразия доменов. "
-        "MAGE test не входил в обучение и используется как held-out проверка.",
+        "MAGE train (English, Apache-2.0) и RAID long-form sample (English, MIT), "
+        "внутренний split 70/15/15 — добавлены для разнообразия длин и доменов. "
+        "MAGE test и RAID test-split не входили в обучение и используются как held-out проверка.",
         "",
         "## Качество на тесте (порог 0.5)",
         "",

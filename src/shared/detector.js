@@ -322,6 +322,20 @@
     const name = String(meta.name || meta.authorName || "");
     const bio = String(meta.bio || "");
     const hay = (handle + " " + name + " " + bio).toLowerCase();
+    const spam = F.spamSignals(text || "");
+    const spamScore = spam.count + (spam.hasLink ? 1 : 0) + (spam.caps ? 1 : 0) + (spam.emojiCount >= 8 ? 1 : 0);
+
+    if (spamScore >= 2) {
+      score += Math.min(0.7, 0.28 + spamScore * 0.12);
+      const examples = spam.phrases.slice(0, 3).join("», «");
+      reasons.push({
+        side: "bot",
+        label: msg(
+          "Спам-паттерн в комментарии" + (examples ? ": «" + examples + "»" : ""),
+          "Spam pattern in comment" + (examples ? ": “" + examples + "”" : "")
+        )
+      });
+    }
 
     if (/bot|gpt|auto|ai[-_ ]?gen/i.test(hay)) {
       score += 0.2;
@@ -886,9 +900,22 @@
       });
     }
 
+    const longHighConfidence = !hardAi && text.length >= 2500 && score >= 0.82 && label === "ai";
+    if (longHighConfidence) {
+      reasons.unshift({
+        kind: "length",
+        side: "ai",
+        weight: 1,
+        label: msg(
+          "Длинный текст + высокая уверенность модели",
+          "Long text + high model confidence"
+        )
+      });
+    }
+
     const evidence = buildEvidence(reasons, account, bot, video, images);
     let balanceSuppressed = false;
-    if (!trustSuppressed && !hardAi && label === "ai" && evidence.ai <= evidence.human) {
+    if (!trustSuppressed && !hardAi && !longHighConfidence && label === "ai" && evidence.ai <= evidence.human) {
       balanceSuppressed = true;
       evidence.conflict = true;
       label = "unknown";
@@ -924,7 +951,7 @@
     }
 
     return {
-      version: "0.3.4",
+      version: "0.3.5",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

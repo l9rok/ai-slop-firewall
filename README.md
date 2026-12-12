@@ -18,7 +18,7 @@
 AI-Slop Firewall помечает контент в лентах и поиске:
 
 - **AI / человек / неизвестно** — вероятность и уверенность, а не «приговор».
-- **Причины** — AI-клише, AI-оговорки, живая речь, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
+- **Причины** — AI-клише, AI-оговорки, живая речь и соцсетевой сленг, спам-паттерны, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
 - **Глубокий разбор** — видимый профиль текста, категории, согласие моделей и самые AI/человеческие предложения.
 - **Карточка аккаунта** — аватар, возраст, посты в ленте, доверие и локальная история; каждый блок можно скрыть в настройках.
 - **P2P-метки** — подписанные метки от доверенных пользователей без сервера.
@@ -38,13 +38,13 @@ AI-метка ставится только когда **признаков AI �
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.4):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.3.5):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.4/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.5/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.5/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.3.5/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 
@@ -131,16 +131,16 @@ Firefox-пакет собран, но вживую не тестировался
 
 | Проверка | Accuracy | ROC-AUC |
 |---|---:|---:|
-| Смешанный тест EN+RU | **76.6%** | **85.4%** |
-| English (HC3) | 95.6% | 99.6% |
-| Russian (CoAT) | 70.6% | 77.7% |
-| MAGE test, held-out | 64.9% | 70.5% |
+| Смешанный тест EN+RU | **73.5%** | **82.3%** |
+| English (HC3) | 96.1% | 99.5% |
+| Russian (CoAT) | 66.1% | 72.4% |
+| MAGE test, held-out | 65.9% | 72.3% |
 
 Это вероятностный детектор, а не «детектор лжи». Подробности — [`docs/METRICS.md`](docs/METRICS.md).
 
 ### Веб-проверка
 
-Отдельно проверял 10 human + 10 AI из MAGE test / ChangeMyView. После правок — **20/20** на tuning-наборе и **18/20** на отдельном blind-наборе. На 200 CMV-текстах: **159/200**, human **95/100**, AI **64/100**, ложных AI-меток на человеческих текстах — **0**. Это development-проверка, не production-бенчмарк: [`docs/WEB_HOLDOUT.md`](docs/WEB_HOLDOUT.md).
+Отдельно проверял 10 human + 10 AI из MAGE test / ChangeMyView. После правок — **20/20** на tuning-наборе и **20/20** на отдельном blind-наборе. На 200 CMV-текстах: **161/200**, human **94/100**, AI **67/100**, ложных AI-меток на человеческих текстах — **0**. Добавлены короткие комментарии (24+ символов) и длинные тексты до 8000 символов, включая RAID long-form. Это development-проверка, не production-бенчмарк: [`docs/WEB_HOLDOUT.md`](docs/WEB_HOLDOUT.md) и [`docs/LEXICON_SOURCES.md`](docs/LEXICON_SOURCES.md).
 
 ---
 
@@ -164,6 +164,8 @@ Firefox-пакет собран, но вживую не тестировался
 - Правило «доверие ≥ 60% подавляет AI» — сознательный компромисс: доверенный автор всё ещё может публиковать AI-контент.
 - Баланс признаков — эвристический счётчик видимых сигналов, а не абсолютная истина.
 - Точка в конце одиночного предложения — только один из сигналов; формальный человеческий текст тоже может её ставить.
+- Длинные CMV-примеры — гибрид «человек + AI-продолжение», а чистый RAID long sample небольшой. Длинные тексты поддерживаются, но не гарантируют production-точность.
+- Reddit/X/VK напрямую не скрейпятся (403/CAPTCHA); новые слова и бот-паттерны собраны из публичных датасетов, поисковых сниппетов и публичных статей.
 - DOM-селекторы платформ могут сломаться после редизайна; демо-стенд не зависит от них.
 - Firefox-пакет собран, но вживую не тестировался.
 - Не используй метки для травли или автоматических обвинений авторов.
@@ -205,7 +207,7 @@ python -m http.server 8765 --bind 127.0.0.1
 
 Затем:
 
-- `http://127.0.0.1:8765/tests/detector.test.html` — 30/30
+- `http://127.0.0.1:8765/tests/detector.test.html` — 33/33
 - `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer + видимый deep/аккаунт
 - `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
 - `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке

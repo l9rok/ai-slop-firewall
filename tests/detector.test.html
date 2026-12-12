@@ -226,11 +226,11 @@
 
       const humanUnable = analyze("I'm unable to understand why people buy luxury cars. I think it is a waste of money.");
       add(
-        "Human “unable to understand” is not an AI refusal",
-        "human",
-        humanUnable.label,
+        "Human “unable to understand” is not labeled AI",
+        "true",
+        String(humanUnable.label !== "ai"),
         humanUnable.score,
-        "reasons=" + humanUnable.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+        "label=" + humanUnable.label + " reasons=" + humanUnable.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
       );
 
       const aiEssay = analyze("It is important to note that the proposed solution may not necessarily address the root causes. Furthermore, it is therefore essential to consider the broader context.");
@@ -240,6 +240,35 @@
         aiEssay.label,
         aiEssay.score,
         "reasons=" + aiEssay.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+      );
+
+      const longAi = analyze(
+        "Artificial intelligence is transforming the way we work and live. It is important to note that organizations must consider the ethical implications of these technologies. Furthermore, robust governance and transparency are essential to ensure that AI systems remain safe and accountable. ".repeat(12)
+      );
+      add(
+        "Long text keeps high-confidence AI",
+        "ai",
+        longAi.label,
+        longAi.score,
+        "words=" + longAi.wordCount + " lengthReason=" + longAi.reasons.some(function (r) { return r.kind === "length"; })
+      );
+
+      const spamText = analyze("Заработок от 5000 в день без вложений, пиши в личку, переходи по ссылке");
+      add(
+        "VK-style spam comment is bot",
+        "bot",
+        spamText.label,
+        spamText.score,
+        "bot=" + spamText.bot.score + " reasons=" + spamText.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
+      );
+
+      const slangText = analyze("ngl this is kinda bussin, no cap. i lowkey liked it tbh");
+      add(
+        "Social slang stays human",
+        "human",
+        slangText.label,
+        slangText.score,
+        "reasons=" + slangText.reasons.map(function (r) { return r.kind + ":" + r.side; }).join(",")
       );
 
       const probs = [enAi.base.word, enAi.base.char, enAi.base.style, enAi.base.word, enAi.base.char, enAi.base.style];

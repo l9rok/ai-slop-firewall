@@ -149,6 +149,7 @@
   const HARD_AI_PHRASES = (L.hardAiPhrases && L.hardAiPhrases.en || []).concat(L.hardAiPhrases && L.hardAiPhrases.ru || []);
   const HUMAN_PHRASES = L.humanPhrases.en.concat(L.humanPhrases.ru);
   const HUMAN_WORDS = L.humanWords.en.concat(L.humanWords.ru);
+  const BOT_PHRASES = (L.botPhrases && L.botPhrases.en || []).concat(L.botPhrases && L.botPhrases.ru || []);
   const FIRST_PERSON = new Set(L.firstPerson.en.concat(L.firstPerson.ru));
   const SECOND_PERSON = new Set(L.secondPerson.en.concat(L.secondPerson.ru));
   const STOPWORDS = new Set(L.stopwords.en.concat(L.stopwords.ru));
@@ -258,6 +259,23 @@
   NS.STYLE_META = STYLE_META;
   NS.getWords = getWords;
   NS.splitSentences = splitSentences;
+
+  NS.spamSignals = function (text) {
+    const value = String(text || "");
+    const phrases = phraseHits(value, BOT_PHRASES);
+    const letters = value.match(/\p{L}/gu) || [];
+    const upper = value.match(/\p{Lu}/gu) || [];
+    const caps = letters.length >= 24 && upper.length / letters.length >= 0.65;
+    const emojiCount = (value.match(EMOJI_RE) || []).length;
+    const hasLink = /(?:https?:\/\/|www\.|t\.me\/|vk\.me\/|wa\.me\/|@[a-z0-9_]{3,}|\+?\d[\d\s()\-]{8,}\d)/i.test(value);
+    return {
+      phrases: phrases.matched,
+      count: phrases.total,
+      hasLink: hasLink,
+      caps: caps,
+      emojiCount: emojiCount
+    };
+  };
 
   NS.lexiconSignals = function (text) {
     const words = getWords(text);
