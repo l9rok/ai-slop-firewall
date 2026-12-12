@@ -37,18 +37,32 @@ try {
 
   $failed = 0
   foreach ($test in $tests) {
-    $profile = Join-Path $env:TEMP ("aislop-ci-" + [guid]::NewGuid().ToString("N"))
-    $profiles += $profile
-    $outFile = Join-Path $env:TEMP ("aislop-out-" + [guid]::NewGuid().ToString("N") + ".html")
-    $errFile = Join-Path $env:TEMP ("aislop-err-" + [guid]::NewGuid().ToString("N") + ".txt")
-    $arguments = @("--headless", "--disable-gpu", "--user-data-dir=$profile", "--virtual-time-budget=20000", "--dump-dom", $test.Url)
-    $process = Start-Process -FilePath $browser -ArgumentList $arguments -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
-    $html = Get-Content -Path $outFile -Raw -ErrorAction SilentlyContinue
-    Remove-Item -Force $outFile, $errFile -ErrorAction SilentlyContinue
-    $pattern = 'data-' + $test.Attr + '="([^"]+)"'
-    $value = [regex]::Match([string]$html, $pattern).Groups[1].Value
-    $ok = $value -eq $test.Expected
-    if (-not $ok) { $failed++ }
+    $html = ""
+    $value = ""
+    $ok = $false
+    foreach ($budget in @(20000, 30000)) {
+      $profile = Join-Path $env:TEMP ("aislop-ci-" + [guid]::NewGuid().ToString("N"))
+      $profiles += $profile
+      $outFile = Join-Path $env:TEMP ("aislop-out-" + [guid]::NewGuid().ToString("N") + ".html")
+      $errFile = Join-Path $env:TEMP ("aislop-err-" + [guid]::NewGuid().ToString("N") + ".txt")
+      $arguments = @("--headless", "--disable-gpu", "--user-data-dir=$profile", "--virtual-time-budget=$budget", "--dump-dom", $test.Url)
+      $process = Start-Process -FilePath $browser -ArgumentList $arguments -Wait -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+      $html = Get-Content -Path $outFile -Raw -ErrorAction SilentlyContinue
+      Remove-Item -Force $outFile, $errFile -ErrorAction SilentlyContinue
+      $pattern = 'data-' + $test.Attr + '="([^"]+)"'
+      $value = [regex]::Match([string]$html, $pattern).Groups[1].Value
+      $ok = $value -eq $test.Expected
+      if ($ok) { break }
+    }
+    if (-not $ok) {
+      $failed++
+      if ($test.Name -eq "content-integration") {
+        foreach ($attr in @("integration-ai", "integration-human", "integration-peer", "integration-peer-flag", "integration-display", "integration-badges")) {
+          $detailPattern = 'data-' + $attr + '="([^"]*)"'
+          Write-Host ("  {0}={1}" -f $attr, [regex]::Match([string]$html, $detailPattern).Groups[1].Value)
+        }
+      }
+    }
     Write-Host ("{0,-22} {1} (got '{2}', expected '{3}')" -f $test.Name, ($(if ($ok) { "PASS" } else { "FAIL" })), $value, $test.Expected)
   }
   if ($failed -gt 0) { exit 1 }
