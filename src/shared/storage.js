@@ -36,6 +36,7 @@
     unknown: 0,
     bots: 0,
     images: 0,
+    duplicates: 0,
     bySite: {},
     updatedAt: null
   };
@@ -181,11 +182,13 @@
       stats[payload.label === "ai" ? "ai" : payload.label === "human" ? "human" : "unknown"] += 1;
       if (payload.bot) stats.bots = (stats.bots || 0) + 1;
       if (payload.images) stats.images = (stats.images || 0) + payload.images;
+      if (payload.duplicate) stats.duplicates = (stats.duplicates || 0) + 1;
       stats.bySite = stats.bySite || {};
-      const row = stats.bySite[site] || { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0 };
+      const row = stats.bySite[site] || { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, duplicates: 0 };
       row.scanned += 1;
       row[payload.label === "ai" ? "ai" : payload.label === "human" ? "human" : "unknown"] += 1;
       if (payload.bot) row.bots += 1;
+      if (payload.duplicate) row.duplicates = (row.duplicates || 0) + 1;
       stats.bySite[site] = row;
       stats.updatedAt = Date.now();
       demoSet("stats", stats);
@@ -198,6 +201,27 @@
         });
       } catch (_) {
         resolve(null);
+      }
+    });
+  };
+
+  NS.touchCampaign = function (payload) {
+    if (!HAS_CHROME) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      let settled = false;
+      const finish = function (response) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(response && response.campaign ? response.campaign : null);
+      };
+      const timer = setTimeout(function () { finish(null); }, 1500);
+      try {
+        chrome.runtime.sendMessage({ type: "CAMPAIGN_TOUCH", payload: payload || {} }, function (response) {
+          finish(response);
+        });
+      } catch (_) {
+        finish(null);
       }
     });
   };
@@ -330,28 +354,30 @@
   };
 
   NS.exportAll = function () {
-    const base = HAS_CHROME ? chromeGet(["settings", "stats", "feedback", "signals"]) : Promise.resolve({
+    const base = HAS_CHROME ? chromeGet(["settings", "stats", "feedback", "signals", "campaigns"]) : Promise.resolve({
       settings: demoGet("settings", DEFAULT_SETTINGS),
       stats: demoGet("stats", DEFAULT_STATS),
       feedback: demoGet("feedback", { items: [] }),
-      signals: demoGet("signals", { items: [] })
+      signals: demoGet("signals", { items: [] }),
+      campaigns: demoGet("campaigns", { version: 1, entries: [] })
     });
     return base.then(function (data) {
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.4.5",
+        version: "0.4.6",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },
-        signals: data.signals || { items: [] }
+        signals: data.signals || { items: [] },
+        campaigns: data.campaigns || { version: 1, entries: [] }
       };
     });
   };
 
   NS.clearAll = function () {
     const keys = [
-      "settings", "stats", "feedback", "signals", "authorHistory",
+      "settings", "stats", "feedback", "signals", "authorHistory", "campaigns",
       "peerIdentity", "peerTrusted", "peerLabels", "peerOutbox", "peerSettings"
     ];
     if (!HAS_CHROME) {

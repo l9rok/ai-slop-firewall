@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Background campaign memory tests</title></head>
+<body>
+  <div id="status">running</div>
+  <div id="fixtures"></div>
+
+  <script>
+    (function () {
+      "use strict";
+      const store = {};
+      window.__testStore = store;
+      const changeListeners = [];
+      const noop = function () {};
+      let messageListener = null;
+
+      function fire(changes) {
+        changeListeners.slice().forEach(function (fn) { fn(changes, "local"); });
+      }
+
+      window.chrome = {
+        runtime: {
+          onInstalled: { addListener: noop },
+          onMessage: { addListener: function (fn) { messageListener = fn; } },
+          onSuspend: { addListener: noop },
+          sendMessage: function (message, cb) {
+            if (!messageListener) { if (cb) cb(undefined); return; }
+            messageListener(message, { tab: { id: 1 } }, function (response) { if (cb) cb(response); });
+          },
+          openOptionsPage: noop,
+          getURL: function (p) { return p; }
+        },
+        storage: {
+          local: {
+            get: function (keys, cb) {
+              const out = {};
+              if (keys == null) {
+                Object.keys(store).forEach(function (key) { out[key] = store[key]; });
+              } else if (typeof keys === "string") {
+                if (keys in store) out[keys] = store[keys];
+              } else if (Array.isArray(keys)) {
+                keys.forEach(function (key) { if (key in store) out[key] = store[key]; });
+              } else if (typeof keys === "object") {
+                Object.keys(keys).forEach(function (key) { out[key] = key in store ? store[key] : keys[key]; });
+              }
+              setTimeout(function () { if (cb) cb(out); }, 0);
+            },
+            set: function (values, cb) {
+              const changes = {};
+              Object.keys(values).forEach(function (key) {
+                changes[key] = { oldValue: store[key], newValue: values[key] };
+                store[key] = values[key];
+              });
+              fire(changes);
+              setTimeout(function () { if (cb) cb(); }, 0);
+            },
+            remove: function (keys, cb) {
+              const list = Array.isArray(keys) ? keys : [keys];
+              const changes = {};
+              list.forEach(function (key) {
+                if (key in store) {
+                  changes[key] = { oldValue: store[key] };
+                  delete store[key];
+                }
+              });
+              fire(changes);
+              setTimeout(function () { if (cb) cb(); }, 0);
+            }
+          },
+          onChanged: { addListener: function (fn) { changeListeners.push(fn); } }
+        },
+        tabs: {
+          onUpdated: { addListener: noop },
+          onRemoved: { addListener: noop },
+          create: noop,
+          query: function (q, cb) { if (cb) cb([]); }
+        },
+        action: { setBadgeText: noop, setBadgeBackgroundColor: noop, setTitle: noop }
+      };
+    })();
+  </script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/campaigns.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/background/background.js"></script>
+  <script>
+    (async function () {
+      "use strict";
+      const U = globalThis.AISlopUtils;
+      const S = globalThis.AISlopStorage;
+      const fixtures = document.getElementById("fixtures");
+      const results = [];
+
+      function check(name, condition, detail) {
+        results.push(!!condition);
+        const row = document.createElement("div");
+        row.textContent = (condition ? "PASS" : "FAIL") + " — " + name + (detail ? " :: " + detail : "");
+        row.style.color = condition ? "#22c55e" : "#f87171";
+        fixtures.appendChild(row);
+      }
+
+      function payloadFor(text, author, overrides) {
+        const s = U.duplicateSignature(text);
+        return Object.assign({
+          key: U.hashText(s.key),
+          h1: s.h1,
+          h2: s.h2,
+          site: "reddit",
+          authorHash: U.hashText("reddit:@" + author),
+          threshold: U.NEAR_DUPLICATE_DISTANCE
+        }, overrides || {});
+      }
+
+      try {
+        const text = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после работы.";
+
+        const first = await S.touchCampaign(payloadFor(text, "alice"));
+        check("first message touch has no match", first && !first.exact && !first.near, JSON.stringify(first));
+
+        const second = await S.touchCampaign(payloadFor(text, "bob"));
+        check("cross-page duplicate from background", second && second.exact && second.exact.count === 2 && second.exact.sameAuthor === false, JSON.stringify(second));
+
+        await S.incrementStats({ site: "reddit", label: "unknown", duplicate: true, id: "bg-test-1" });
+        const stats = await S.getStats();
+        check("duplicate stats are aggregated", stats.duplicates === 1 && stats.bySite.reddit && stats.bySite.reddit.duplicates === 1, JSON.stringify(stats.bySite.reddit || {}));
+
+        await new Promise(function (resolve) { setTimeout(resolve, 1000); });
+        const persisted = window.__testStore;
+        check("campaign memory is persisted locally", !!(persisted.campaigns && persisted.campaigns.entries && persisted.campaigns.entries.length === 1), "entries=" + (persisted.campaigns && persisted.campaigns.entries ? persisted.campaigns.entries.length : "none"));
+
+        await S.clearAll();
+        const afterClear = await S.touchCampaign(payloadFor(text, "carol"));
+        check("clearAll resets campaign memory", afterClear && !afterClear.exact && !afterClear.near, JSON.stringify(afterClear));
+      } catch (err) {
+        check("background test threw", false, String(err && err.stack ? err.stack : err));
+      }
+
+      const passed = results.filter(Boolean).length;
+      const status = document.getElementById("status");
+      status.textContent = "PASS " + passed + " / " + results.length;
+      status.style.color = passed === results.length ? "#22c55e" : "#f87171";
+      document.body.setAttribute("data-status", passed === results.length ? "PASS" : "FAIL");
+      document.body.setAttribute("data-passed", String(passed));
+      document.body.setAttribute("data-total", String(results.length));
+      document.title = (passed === results.length ? "PASS " : "FAIL ") + passed + "/" + results.length;
+    })();
+  </script>
+</body>
+</html>

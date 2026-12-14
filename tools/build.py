@@ -29,6 +29,7 @@ REQUIRED = [
     "shared/model.js",
     "shared/lexicon.js",
     "shared/crypto.js",
+    "shared/campaigns.js",
     "shared/utils.js",
     "shared/i18n.js",
     "shared/features.js",
@@ -121,7 +122,7 @@ def main() -> None:
 
     readme = DIST / "README.txt"
     readme.write_text(
-        "AI-Slop Firewall 0.4.5\n"
+        "AI-Slop Firewall 0.4.6\n"
         "=====================\n\n"
         "CHROMIUM / EDGE\n"
         "1. Open edge://extensions or chrome://extensions.\n"

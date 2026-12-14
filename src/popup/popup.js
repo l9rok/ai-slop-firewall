@@ -45,6 +45,7 @@
     setText("statUnknown", stats.unknown || 0);
     setText("statBots", stats.bots || 0);
     setText("statImages", stats.images || 0);
+    setText("statDuplicates", stats.duplicates || 0);
   }
 
   function renderSiteRows() {

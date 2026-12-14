@@ -2,6 +2,10 @@
 (function () {
   "use strict";
 
+  if (typeof globalThis.AISlopCampaigns === "undefined" && typeof importScripts === "function") {
+    importScripts("../shared/campaigns.js");
+  }
+
   const DEFAULT_SETTINGS = {
     enabled: true,
     language: "ru",
@@ -29,11 +33,17 @@
     unknown: 0,
     bots: 0,
     images: 0,
+    duplicates: 0,
     bySite: {},
     updatedAt: null
   };
 
   const seenStats = new Map();
+  const CAMPAIGNS_KEY = "campaigns";
+  let campaignStore = null;
+  let campaignLoad = null;
+  let campaignSaveTimer = null;
+  let campaignQueue = Promise.resolve();
 
   function mergeSettings(stored) {
     const out = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
@@ -87,16 +97,77 @@
       stats[label] = (stats[label] || 0) + 1;
       if (payload && payload.bot) stats.bots = (stats.bots || 0) + 1;
       if (payload && payload.images) stats.images = (stats.images || 0) + Number(payload.images || 0);
+      if (payload && payload.duplicate) stats.duplicates = (stats.duplicates || 0) + 1;
       stats.bySite = stats.bySite || {};
-      const row = stats.bySite[site] || { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0 };
+      const row = stats.bySite[site] || { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, duplicates: 0 };
       row.scanned += 1;
       row[label] += 1;
       if (payload && payload.bot) row.bots += 1;
+      if (payload && payload.duplicate) row.duplicates = (row.duplicates || 0) + 1;
       stats.bySite[site] = row;
       stats.updatedAt = Date.now();
       return new Promise(function (resolve) {
         chrome.storage.local.set({ stats: stats }, function () { resolve(true); });
       });
+    });
+  }
+
+  function getCampaignStore() {
+    if (campaignStore) return Promise.resolve(campaignStore);
+    if (!campaignLoad) {
+      campaignLoad = new Promise(function (resolve) {
+        chrome.storage.local.get(CAMPAIGNS_KEY, function (result) {
+          campaignStore = globalThis.AISlopCampaigns.normalize(result && result.campaigns);
+          resolve(campaignStore);
+        });
+      });
+    }
+    return campaignLoad;
+  }
+
+  function flushCampaigns() {
+    if (campaignSaveTimer) {
+      clearTimeout(campaignSaveTimer);
+      campaignSaveTimer = null;
+    }
+    if (!campaignStore) return;
+    try {
+      chrome.storage.local.set({ campaigns: campaignStore }, function () {});
+    } catch (_) {}
+  }
+
+  function scheduleCampaignSave() {
+    if (campaignSaveTimer) return;
+    campaignSaveTimer = setTimeout(function () {
+      campaignSaveTimer = null;
+      flushCampaigns();
+    }, 800);
+  }
+
+  function touchCampaign(payload) {
+    const run = function () {
+      return getCampaignStore().then(function (store) {
+        const result = globalThis.AISlopCampaigns.touch(store, payload || {}, Date.now());
+        scheduleCampaignSave();
+        return result;
+      });
+    };
+    const next = campaignQueue.then(run, run);
+    campaignQueue = next.then(function () {}, function () {});
+    return next;
+  }
+
+  if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener(function (changes, area) {
+      if (area !== "local" || !changes.campaigns) return;
+      if (!changes.campaigns.newValue) {
+        if (campaignSaveTimer) {
+          clearTimeout(campaignSaveTimer);
+          campaignSaveTimer = null;
+        }
+        campaignStore = globalThis.AISlopCampaigns.normalize(null);
+        campaignLoad = Promise.resolve(campaignStore);
+      }
     });
   }
 
@@ -165,6 +236,14 @@
       });
       return true;
     }
+    if (type === "CAMPAIGN_TOUCH") {
+      touchCampaign(message.payload || {}).then(function (campaign) {
+        sendResponse({ ok: true, campaign: campaign });
+      }).catch(function () {
+        sendResponse({ ok: false, campaign: null });
+      });
+      return true;
+    }
     if (type === "TAB_STATS") {
       if (sender.tab && sender.tab.id != null) setTabBadge(sender.tab.id, message.ai || 0, message.scanned || 0);
       sendResponse({ ok: true });
@@ -219,19 +298,25 @@
       return true;
     }
     if (type === "EXPORT_DATA") {
-      chrome.storage.local.get(["settings", "stats", "feedback", "signals"], function (data) {
+      chrome.storage.local.get(["settings", "stats", "feedback", "signals", "campaigns"], function (data) {
         sendResponse({ data: data || {} });
       });
       return true;
     }
     if (type === "CLEAR_DATA") {
-      chrome.storage.local.remove(["settings", "stats", "feedback", "signals"], function () {
+      chrome.storage.local.remove(["settings", "stats", "feedback", "signals", "campaigns"], function () {
+        campaignStore = globalThis.AISlopCampaigns.normalize(null);
+        campaignLoad = Promise.resolve(campaignStore);
+        if (campaignSaveTimer) {
+          clearTimeout(campaignSaveTimer);
+          campaignSaveTimer = null;
+        }
         sendResponse({ ok: true });
       });
       return true;
     }
     if (type === "PING") {
-      sendResponse({ ok: true, version: "0.4.5" });
+      sendResponse({ ok: true, version: "0.4.6" });
       return true;
     }
     return false;
@@ -246,6 +331,12 @@
   if (chrome.tabs && chrome.tabs.onRemoved) {
     chrome.tabs.onRemoved.addListener(function (tabId) {
       clearTabBadge(tabId);
+    });
+  }
+
+  if (chrome.runtime && chrome.runtime.onSuspend) {
+    chrome.runtime.onSuspend.addListener(function () {
+      flushCampaigns();
     });
   }
 })();

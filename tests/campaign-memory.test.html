@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Campaign memory tests</title></head>
+<body>
+  <div id="status">running</div>
+  <div id="fixtures"></div>
+
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/campaigns.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const U = globalThis.AISlopUtils;
+      const C = globalThis.AISlopCampaigns;
+      const fixtures = document.getElementById("fixtures");
+      const results = [];
+
+      function check(name, condition, detail) {
+        results.push(!!condition);
+        const row = document.createElement("div");
+        row.textContent = (condition ? "PASS" : "FAIL") + " — " + name + (detail ? " :: " + detail : "");
+        row.style.color = condition ? "#22c55e" : "#f87171";
+        fixtures.appendChild(row);
+      }
+
+      function author(name) {
+        return U.hashText("reddit:@" + name);
+      }
+
+      function touch(store, text, authorName, now) {
+        const s = U.duplicateSignature(text);
+        return C.touch(store, {
+          key: U.hashText(s.key),
+          h1: s.h1,
+          h2: s.h2,
+          site: "reddit",
+          authorHash: author(authorName),
+          threshold: U.NEAR_DUPLICATE_DISTANCE
+        }, now);
+      }
+
+      const base = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после работы.";
+      const near = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после учёбы.";
+      const near2 = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после обеда.";
+      const other = "Квантовая механика описывает поведение частиц на микроскопическом уровне, но её интерпретация до сих пор вызывает споры.";
+
+      const t0 = 1700000000000;
+      const store = C.normalize(null);
+
+      const r1 = touch(store, base, "alice", t0);
+      check("first sighting has no matches", !r1.exact && !r1.near, JSON.stringify(r1));
+
+      const r2 = touch(store, base, "bob", t0 + 1000);
+      check("cross-page same text from another author", r2.exact && r2.exact.count === 2 && r2.exact.sameAuthor === false, JSON.stringify(r2.exact));
+
+      const r3 = touch(store, base, "alice", t0 + 2000);
+      check("same author repeat is detected", r3.exact && r3.exact.sameAuthor === true && r3.exact.count === 2, JSON.stringify(r3.exact));
+
+      const r4 = touch(store, near, "carol", t0 + 3000);
+      check("cross-page near-duplicate counts other authors", r4.near && r4.near.authors === 2, JSON.stringify(r4.near));
+
+      const r5 = touch(store, near2, "dave", t0 + 4000);
+      check("third near-duplicate variant counts authors", r5.near && r5.near.authors >= 2, JSON.stringify(r5.near));
+
+      const r6 = touch(store, other, "erin", t0 + 5000);
+      check("unrelated text is not matched", !r6.exact && !r6.near, JSON.stringify(r6));
+
+      const ownStore = C.normalize(null);
+      touch(ownStore, base, "frank", t0);
+      const ownNear = touch(ownStore, near, "frank", t0 + 1000);
+      check("same author near text is not a campaign", !ownNear.exact && !ownNear.near, JSON.stringify(ownNear));
+
+      const serialized = JSON.stringify(store);
+      check("raw text is not stored", serialized.indexOf("Сегодня") === -1 && serialized.indexOf("отличная") === -1, "bytes=" + serialized.length);
+      check("raw author names are not stored", serialized.indexOf("alice") === -1 && serialized.indexOf("carol") === -1, "bytes=" + serialized.length);
+
+      const ttlStore = C.normalize(null);
+      touch(ttlStore, base, "alice", t0);
+      const expired = touch(ttlStore, base, "bob", t0 + C.TTL_MS + 1);
+      check("entries expire after TTL", !expired.exact && ttlStore.entries.length === 1, "entries=" + ttlStore.entries.length);
+
+      const capStore = C.normalize(null);
+      for (let i = 0; i < C.MAX_ENTRIES + 7; i++) {
+        touch(capStore, "Unique generated text number " + i + " contains enough words for fingerprinting alpha beta gamma delta.", "user_" + i, t0 + i);
+      }
+      check("memory is capped", capStore.entries.length === C.MAX_ENTRIES, "entries=" + capStore.entries.length);
+
+      const empty = C.normalize({ entries: "bad" });
+      check("normalize tolerates garbage", Array.isArray(empty.entries) && empty.entries.length === 0, JSON.stringify(empty));
+
+      const passed = results.filter(Boolean).length;
+      const status = document.getElementById("status");
+      status.textContent = "PASS " + passed + " / " + results.length;
+      status.style.color = passed === results.length ? "#22c55e" : "#f87171";
+      document.body.setAttribute("data-status", passed === results.length ? "PASS" : "FAIL");
+      document.body.setAttribute("data-passed", String(passed));
+      document.body.setAttribute("data-total", String(results.length));
+      document.title = (passed === results.length ? "PASS " : "FAIL ") + passed + "/" + results.length;
+    })();
+  </script>
+</body>
+</html>

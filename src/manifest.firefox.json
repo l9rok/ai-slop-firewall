@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AI-Slop Firewall",
   "short_name": "AI-Slop",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Local AI-slop filter for X, Reddit, YouTube, VK and Google. Labels AI text, images, videos and bots with reasons.",
   "permissions": ["storage", "tabs"],
   "host_permissions": [
@@ -31,7 +31,7 @@
     "https://www.google.co.jp/search*"
   ],
   "background": {
-    "scripts": ["background/background.js"]
+    "scripts": ["shared/campaigns.js", "background/background.js"]
   },
   "action": {
     "default_title": "AI-Slop Firewall",

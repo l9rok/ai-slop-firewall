@@ -146,17 +146,22 @@
     processing = true;
     const batch = queued.splice(0, 6);
     batch.forEach(function (el) { queuedSet.delete(el); });
-    batch.forEach(function (el) {
+    const tasks = batch.map(function (el) {
       try {
-        processItem(el);
+        return Promise.resolve(processItem(el)).catch(function (err) {
+          log("item error", err);
+        });
       } catch (err) {
         log("item error", err);
+        return Promise.resolve();
       }
     });
-    setTimeout(function () {
-      processing = false;
-      processQueue();
-    }, 24);
+    Promise.all(tasks).then(function () {
+      setTimeout(function () {
+        processing = false;
+        processQueue();
+      }, 24);
+    });
   }
 
   function trustedResult(text, hash, meta) {
@@ -195,7 +200,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.5",
+      version: "0.4.6",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -316,117 +321,160 @@
       nearFingerprints.push({ h1: dup.h1, h2: dup.h2, author: authorKey, key: dup.key });
     }
 
-    data.authorMeta = Object.assign({}, data.authorMeta || {}, {
-      postsInFeed: postsInFeed,
-      isComment: isComment,
-      duplicateText: duplicateText,
-      nearDuplicateText: nearDuplicateText,
-      repeatedText: repeatedText,
-      duplicateCount: duplicateCount,
-      nearDuplicateCount: nearDuplicateCount,
-      localHistory: localHistory
-    });
-
     const trusted = authorKey && S.isWhitelisted(authorKey, whitelist);
-    let result;
-    if (trusted) {
-      data.trusted = true;
-      result = trustedResult(text, hash, data.authorMeta);
-    } else {
-      const imageKey = (data.images || []).map(function (img) { return img.src || ""; }).join("|");
-      const videoKey = data.video ? String(data.video.title || "") + "|" + String(data.video.disclosure || "") : "";
-      const cacheKey = [
-        hash,
-        imageKey,
-        videoKey,
-        settings.sensitivity || 60,
-        settings.detectBots !== false ? "b1" : "b0",
-        settings.detectImages !== false ? "i1" : "i0",
-        metaCacheKey(data.authorMeta)
-      ].join("|");
-      result = cache.get(cacheKey);
-      if (!result) {
-        result = D.analyze({
-          text: text,
-          analysisText: data.analysisText,
-          author: data.author,
-          authorMeta: data.authorMeta,
-          images: settings.detectImages === false ? [] : data.images,
-          video: data.video,
-          settings: settings
-        });
-        cache.set(cacheKey, result);
-        if (cache.size > 600) {
-          const first = cache.keys().next().value;
-          cache.delete(first);
+
+    function finishItem(memory) {
+      let finalDuplicate = duplicateText;
+      let finalNear = nearDuplicateText;
+      let finalRepeated = repeatedText;
+      let finalDuplicateCount = duplicateCount;
+      let finalNearCount = nearDuplicateCount;
+
+      if (memory && memory.exact) {
+        const distinct = Math.max(1, Number(memory.exact.count || 1));
+        if (distinct > 1) {
+          finalDuplicate = true;
+          finalDuplicateCount = Math.max(finalDuplicateCount, distinct);
+        }
+        if (memory.exact.sameAuthor) finalRepeated = true;
+      } else if (memory && memory.near && Number(memory.near.authors || 0) > 0) {
+        if (!finalDuplicate && !finalRepeated) {
+          finalNear = true;
+          finalNearCount = Math.max(finalNearCount, Number(memory.near.authors));
         }
       }
+
+      data.authorMeta = Object.assign({}, data.authorMeta || {}, {
+        postsInFeed: postsInFeed,
+        isComment: isComment,
+        duplicateText: finalDuplicate,
+        nearDuplicateText: finalNear,
+        repeatedText: finalRepeated,
+        duplicateCount: finalDuplicateCount,
+        nearDuplicateCount: finalNearCount,
+        localHistory: localHistory
+      });
+
+      let result;
+      if (trusted) {
+        data.trusted = true;
+        result = trustedResult(text, hash, data.authorMeta);
+      } else {
+        const imageKey = (data.images || []).map(function (img) { return img.src || ""; }).join("|");
+        const videoKey = data.video ? String(data.video.title || "") + "|" + String(data.video.disclosure || "") : "";
+        const cacheKey = [
+          hash,
+          imageKey,
+          videoKey,
+          settings.sensitivity || 60,
+          settings.detectBots !== false ? "b1" : "b0",
+          settings.detectImages !== false ? "i1" : "i0",
+          metaCacheKey(data.authorMeta)
+        ].join("|");
+        result = cache.get(cacheKey);
+        if (!result) {
+          result = D.analyze({
+            text: text,
+            analysisText: data.analysisText,
+            author: data.author,
+            authorMeta: data.authorMeta,
+            images: settings.detectImages === false ? [] : data.images,
+            video: data.video,
+            settings: settings
+          });
+          cache.set(cacheKey, result);
+          if (cache.size > 600) {
+            const first = cache.keys().next().value;
+            cache.delete(first);
+          }
+        }
+      }
+
+      if (!trusted && peerSettings.autoApply !== false) {
+        const peerKey = site + ":" + hash;
+        const peer = peerLabels[peerKey];
+        if (peer) {
+          const peerLabel = peer.label === "ai" ? "ai" : "human";
+          const peerName = peer.peerName || peer.name || "пир";
+          const peerSuppressed = peerLabel === "ai" && result.account && result.account.trust >= 0.60;
+          result.peer = {
+            label: peerLabel,
+            peerName: peerName,
+            ts: peer.ts || null,
+            conflict: result.label !== "unknown" && result.label !== peerLabel,
+            suppressed: peerSuppressed
+          };
+          if (result.label === "unknown" && !peerSuppressed) {
+            result.localLabel = result.label;
+            result.label = peerLabel;
+            result.score = peerLabel === "ai" ? 0.88 : 0.12;
+            result.confidence = 0.88;
+            result.summary = peerLabel === "ai"
+              ? { ru: "AI — метка доверенного пира", en: "AI — trusted peer label" }
+              : { ru: "Человек — метка доверенного пира", en: "Human — trusted peer label" };
+            result.reasons.unshift({
+              kind: "peer",
+              side: peerLabel,
+              weight: 1,
+              label: {
+                ru: "Доверенный пир: " + peerName,
+                en: "Trusted peer: " + peerName
+              }
+            });
+          }
+        }
+      }
+      el.setAttribute("data-aislop-label", result.label);
+      el.setAttribute("data-aislop-score", String(Math.round((result.score || 0) * 100)));
+      if (result.peer) el.setAttribute("data-aislop-peer", "1");
+      if (result.bot && result.bot.label === "bot") el.setAttribute("data-aislop-bot", "1");
+      const callbacks = makeCallbacks(el, data, result);
+      const host = UI.mountBadge(el, result, data, settings, callbacks);
+      if (host) {
+        const images = result.images || [];
+        images.forEach(function (img) {
+          if (img.element && img.analysis && img.analysis.label === "ai") {
+            UI.mountImageBadge(img.element, img.analysis, settings, callbacks);
+          }
+        });
+      }
+
+      const isBot = result.bot && result.bot.label === "bot";
+      const aiImages = (result.images || []).filter(function (img) {
+        return img.analysis && img.analysis.label === "ai";
+      }).length;
+      const isRepeat = !!(finalDuplicate || finalNear || finalRepeated);
+      S.incrementStats({
+        site: site,
+        label: result.label === "bot" ? "unknown" : result.label,
+        bot: isBot,
+        images: aiImages,
+        duplicate: isRepeat,
+        id: (data.id || hash) + "-" + hash
+      });
+      tabStats.scanned++;
+      if (result.label === "ai" || result.label === "bot") tabStats.ai++;
+      queueTabStats();
+      log("item", data.author || data.authorName, result.label, Math.round(result.score * 100) + "%");
     }
 
-    if (!trusted && peerSettings.autoApply !== false) {
-      const peerKey = site + ":" + hash;
-      const peer = peerLabels[peerKey];
-      if (peer) {
-        const peerLabel = peer.label === "ai" ? "ai" : "human";
-        const peerName = peer.peerName || peer.name || "пир";
-        const peerSuppressed = peerLabel === "ai" && result.account && result.account.trust >= 0.60;
-        result.peer = {
-          label: peerLabel,
-          peerName: peerName,
-          ts: peer.ts || null,
-          conflict: result.label !== "unknown" && result.label !== peerLabel,
-          suppressed: peerSuppressed
-        };
-        if (result.label === "unknown" && !peerSuppressed) {
-          result.localLabel = result.label;
-          result.label = peerLabel;
-          result.score = peerLabel === "ai" ? 0.88 : 0.12;
-          result.confidence = 0.88;
-          result.summary = peerLabel === "ai"
-            ? { ru: "AI — метка доверенного пира", en: "AI — trusted peer label" }
-            : { ru: "Человек — метка доверенного пира", en: "Human — trusted peer label" };
-          result.reasons.unshift({
-            kind: "peer",
-            side: peerLabel,
-            weight: 1,
-            label: {
-              ru: "Доверенный пир: " + peerName,
-              en: "Trusted peer: " + peerName
-            }
-          });
-        }
-      }
-    }
-    el.setAttribute("data-aislop-label", result.label);
-    el.setAttribute("data-aislop-score", String(Math.round((result.score || 0) * 100)));
-    if (result.peer) el.setAttribute("data-aislop-peer", "1");
-    if (result.bot && result.bot.label === "bot") el.setAttribute("data-aislop-bot", "1");
-    const callbacks = makeCallbacks(el, data, result);
-    const host = UI.mountBadge(el, result, data, settings, callbacks);
-    if (host) {
-      const images = result.images || [];
-      images.forEach(function (img) {
-        if (img.element && img.analysis && img.analysis.label === "ai") {
-          UI.mountImageBadge(img.element, img.analysis, settings, callbacks);
-        }
+    if (authorKey && dup.eligible && typeof S.touchCampaign === "function") {
+      const authorHash = U.hashText(site + ":" + authorKey);
+      return S.touchCampaign({
+        key: U.hashText(dup.key),
+        h1: dup.h1,
+        h2: dup.h2,
+        site: site,
+        authorHash: authorHash,
+        threshold: U.NEAR_DUPLICATE_DISTANCE
+      }).then(function (memory) {
+        finishItem(memory);
+      }, function () {
+        finishItem(null);
       });
     }
-
-    const isBot = result.bot && result.bot.label === "bot";
-    const aiImages = (result.images || []).filter(function (img) {
-      return img.analysis && img.analysis.label === "ai";
-    }).length;
-    S.incrementStats({
-      site: site,
-      label: result.label === "bot" ? "unknown" : result.label,
-      bot: isBot,
-      images: aiImages,
-      id: (data.id || hash) + "-" + hash
-    });
-    tabStats.scanned++;
-    if (result.label === "ai" || result.label === "bot") tabStats.ai++;
-    queueTabStats();
-    log("item", data.author || data.authorName, result.label, Math.round(result.score * 100) + "%");
+    finishItem(null);
+    return Promise.resolve();
   }
 
   function makeCallbacks(item, data, result) {

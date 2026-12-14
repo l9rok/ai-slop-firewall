@@ -1068,7 +1068,7 @@
     }
 
     return {
-      version: "0.4.5",
+      version: "0.4.6",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

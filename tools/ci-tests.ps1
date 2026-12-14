@@ -29,6 +29,8 @@ try {
     @{ Name = "detector"; Url = "http://127.0.0.1:$Port/tests/detector.test.html"; Attr = "status"; Expected = "PASS" },
     @{ Name = "youtube-adapter"; Url = "http://127.0.0.1:$Port/tests/youtube-adapter.test.html"; Attr = "status"; Expected = "PASS" },
     @{ Name = "reddit-adapter"; Url = "http://127.0.0.1:$Port/tests/reddit-adapter.test.html"; Attr = "status"; Expected = "PASS" },
+    @{ Name = "campaign-memory"; Url = "http://127.0.0.1:$Port/tests/campaign-memory.test.html"; Attr = "status"; Expected = "PASS" },
+    @{ Name = "background-memory"; Url = "http://127.0.0.1:$Port/tests/background.test.html"; Attr = "status"; Expected = "PASS" },
     @{ Name = "vk-adapter"; Url = "http://127.0.0.1:$Port/tests/vk-adapter.test.html"; Attr = "status"; Expected = "PASS" },
     @{ Name = "peer-crypto"; Url = "http://127.0.0.1:$Port/tests/peer.test.html"; Attr = "status"; Expected = "PASS" },
     @{ Name = "web-holdout"; Url = "http://127.0.0.1:$Port/tests/web-holdout.test.html"; Attr = "status"; Expected = "PASS" },
