@@ -26,8 +26,9 @@
   let queuedSet = new Set();
   let processed = new WeakSet();
   let cache = new Map();
-  let authorCounts = new Map();
+  let postCounts = new Map();
   let textAuthors = new Map();
+  let nearFingerprints = [];
   let authorHistory = {};
   let authorHistoryTimer = null;
   let peerLabels = {};
@@ -98,8 +99,9 @@
     queued = [];
     queuedSet = new Set();
     cache.clear();
-    authorCounts.clear();
+    postCounts.clear();
     textAuthors.clear();
+    nearFingerprints = [];
     tabStats = { ai: 0, scanned: 0 };
     log("page reset");
   }
@@ -179,6 +181,10 @@
       bio: m.bio || "",
       postsInFeed: m.postsInFeed || 0,
       duplicateText: !!m.duplicateText,
+      nearDuplicateText: !!m.nearDuplicateText,
+      repeatedText: !!m.repeatedText,
+      duplicateCount: Number(m.duplicateCount || 0),
+      nearDuplicateCount: Number(m.nearDuplicateCount || 0),
       localHistory: history ? {
         seen: Number(history.seen || 0),
         ai: Number(history.ai || 0),
@@ -189,7 +195,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.4",
+      version: "0.4.5",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -210,6 +216,31 @@
     };
   }
 
+  function metaCacheKey(meta) {
+    const m = meta || {};
+    const h = m.localHistory || {};
+    return [
+      m.handle || "",
+      m.name ? U.hashText(String(m.name)) : "",
+      m.bio ? U.hashText(String(m.bio)) : "",
+      Number(m.postsInFeed || 0),
+      m.duplicateText ? 1 : 0,
+      m.nearDuplicateText ? 1 : 0,
+      m.repeatedText ? 1 : 0,
+      Number(m.duplicateCount || 0),
+      Number(m.nearDuplicateCount || 0),
+      m.verified ? 1 : 0,
+      m.defaultAvatar ? 1 : 0,
+      m.hasAvatar === false ? 0 : 1,
+      m.ageDays != null ? Number(m.ageDays) : "",
+      m.followers != null ? Number(m.followers) : "",
+      m.following != null ? Number(m.following) : "",
+      Number(h.seen || 0),
+      Number(h.ai || 0),
+      Number(h.human || 0)
+    ].join(",");
+  }
+
   function processItem(el) {
     if (!el || processed.has(el)) return;
     processed.add(el);
@@ -223,30 +254,76 @@
     data.text = text;
 
     const authorKey = String(data.author || data.authorName || "").trim().toLowerCase();
-    const count = authorCounts.get(authorKey) || 0;
-    if (authorKey) authorCounts.set(authorKey, count + 1);
+    const isComment = !!data.isComment;
+    // A single Reddit thread often has many comments from the same person.
+    // Only top-level posts count toward the "posts in feed" bot signal.
+    let postsInFeed = 0;
+    if (authorKey && !isComment) {
+      postsInFeed = (postCounts.get(authorKey) || 0) + 1;
+      postCounts.set(authorKey, postsInFeed);
+    }
     let localHistory = null;
     if (authorKey) {
       const historyKey = S.authorKey(site, authorKey);
-      localHistory = authorHistory[historyKey] || {
+      const entry = authorHistory[historyKey] || {
         seen: 0,
         ai: 0,
         human: 0,
         firstSeen: Date.now(),
         lastSeen: Date.now()
       };
-      localHistory.seen = (localHistory.seen || 0) + 1;
-      localHistory.lastSeen = Date.now();
-      authorHistory[historyKey] = localHistory;
+      if (!isComment) entry.seen = (entry.seen || 0) + 1;
+      entry.lastSeen = Date.now();
+      authorHistory[historyKey] = entry;
       scheduleAuthorHistorySave();
+      if (!isComment || entry.seen > 0 || entry.ai > 0 || entry.human > 0) localHistory = entry;
     }
+
     const hash = U.hashText(text);
-    const previousAuthor = textAuthors.get(hash);
-    const duplicateText = !!(previousAuthor && authorKey && previousAuthor !== authorKey);
-    if (!previousAuthor) textAuthors.set(hash, authorKey);
+    const dup = U.duplicateSignature(text);
+    let duplicateText = false;
+    let nearDuplicateText = false;
+    let repeatedText = false;
+    let duplicateCount = 0;
+    let nearDuplicateCount = 0;
+    if (authorKey && dup.eligible) {
+      const exact = textAuthors.get(dup.key);
+      if (exact) {
+        exact.count += 1;
+        if (exact.author === authorKey) {
+          repeatedText = true;
+        } else {
+          exact.authors.add(authorKey);
+          duplicateText = true;
+          duplicateCount = exact.authors.size;
+        }
+      } else {
+        textAuthors.set(dup.key, { author: authorKey, authors: new Set([authorKey]), count: 1 });
+      }
+      if (!duplicateText && !repeatedText) {
+        const nearAuthors = new Set();
+        for (let i = 0; i < nearFingerprints.length; i++) {
+          const prev = nearFingerprints[i];
+          if (prev.author === authorKey || prev.key === dup.key) continue;
+          const distance = U.hamming32(prev.h1, dup.h1) + U.hamming32(prev.h2, dup.h2);
+          if (distance <= U.NEAR_DUPLICATE_DISTANCE) nearAuthors.add(prev.author);
+        }
+        if (nearAuthors.size) {
+          nearDuplicateText = true;
+          nearDuplicateCount = nearAuthors.size;
+        }
+      }
+      nearFingerprints.push({ h1: dup.h1, h2: dup.h2, author: authorKey, key: dup.key });
+    }
+
     data.authorMeta = Object.assign({}, data.authorMeta || {}, {
-      postsInFeed: authorKey ? count + 1 : 0,
+      postsInFeed: postsInFeed,
+      isComment: isComment,
       duplicateText: duplicateText,
+      nearDuplicateText: nearDuplicateText,
+      repeatedText: repeatedText,
+      duplicateCount: duplicateCount,
+      nearDuplicateCount: nearDuplicateCount,
       localHistory: localHistory
     });
 
@@ -264,7 +341,8 @@
         videoKey,
         settings.sensitivity || 60,
         settings.detectBots !== false ? "b1" : "b0",
-        settings.detectImages !== false ? "i1" : "i0"
+        settings.detectImages !== false ? "i1" : "i0",
+        metaCacheKey(data.authorMeta)
       ].join("|");
       result = cache.get(cacheKey);
       if (!result) {

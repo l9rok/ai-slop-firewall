@@ -50,6 +50,69 @@
     return hash.toString(16).padStart(8, "0");
   };
 
+  // Canonical tokens for duplicate/campaign checks. Links, mentions and
+  // punctuation are stripped so reposted spam with a new URL still matches.
+  NS.duplicateTokens = function (text) {
+    let s = String(text || "").toLowerCase().replace(/ё/g, "е");
+    s = s.replace(/https?:\/\/\S+|www\.\S+|t\.me\/\S+/g, " ");
+    s = s.replace(/@[a-z0-9_]{2,}/g, " ");
+    s = s.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return s ? s.split(/\s+/) : [];
+  };
+
+  function fnv1a32(str, seed) {
+    let hash = seed >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    hash ^= hash >>> 16;
+    hash = Math.imul(hash, 0x85ebca6b) >>> 0;
+    hash ^= hash >>> 13;
+    hash = Math.imul(hash, 0xc2b2ae35) >>> 0;
+    hash ^= hash >>> 16;
+    return hash >>> 0;
+  }
+
+  function simhashLane(items, seed) {
+    const bits = new Int32Array(32);
+    for (let i = 0; i < items.length; i++) {
+      const h = fnv1a32(items[i], seed);
+      for (let b = 0; b < 32; b++) bits[b] += ((h >>> b) & 1) ? 1 : -1;
+    }
+    let out = 0;
+    for (let b = 0; b < 32; b++) if (bits[b] > 0) out |= (1 << b);
+    return out >>> 0;
+  }
+
+  // 8 of 64 bits still gives a negligible false-collision rate for 8+ word
+  // texts while tolerating a few edited words in copy-paste campaigns.
+  NS.NEAR_DUPLICATE_DISTANCE = 8;
+
+  NS.hamming32 = function (a, b) {
+    let x = ((a >>> 0) ^ (b >>> 0)) >>> 0;
+    x = x - ((x >>> 1) & 0x55555555);
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+  };
+
+  // 64-bit SimHash (two 32-bit lanes) over word trigrams. Texts shorter than
+  // eight words are not fingerprinted: "Согласен" or "thanks, great post" are
+  // too common to treat as coordinated copies.
+  NS.duplicateSignature = function (text) {
+    const tokens = NS.duplicateTokens(text);
+    const key = tokens.join(" ");
+    const signature = { tokens: tokens.length, key: key, eligible: tokens.length >= 8, h1: 0, h2: 0 };
+    if (!signature.eligible) return signature;
+    const shingles = [];
+    for (let i = 0; i <= tokens.length - 3; i++) {
+      shingles.push(tokens[i] + " " + tokens[i + 1] + " " + tokens[i + 2]);
+    }
+    signature.h1 = simhashLane(shingles, 0x811c9dc5);
+    signature.h2 = simhashLane(shingles, 0x9e3779b9);
+    return signature;
+  };
+
   NS.detectLang = function (text) {
     const cyr = (text.match(/[\u0400-\u04FF]/g) || []).length;
     const lat = (text.match(/[A-Za-z]/g) || []).length;

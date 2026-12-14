@@ -288,6 +288,64 @@
       const imageSize = D.analyzeImage({ src: "https://example.com/x.png", width: 1024, height: 1024 }, "");
       add("Image size signal", "true", String(imageSize.score > 0), imageSize.score, "reasons=" + imageSize.reasons.length);
 
+      const shortDup = U.duplicateSignature("Согласен");
+      add("Short comment is not duplicate-eligible", "false", String(shortDup.eligible), null, "tokens=" + shortDup.tokens);
+
+      const dupBase = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после работы.";
+      const dupNear = "Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после учёбы.";
+      const dupFar = "Квантовая механика описывает поведение частиц на микроскопическом уровне, но её интерпретация до сих пор вызывает споры.";
+      const sigBase = U.duplicateSignature(dupBase);
+      const sigNear = U.duplicateSignature(dupNear);
+      const sigFar = U.duplicateSignature(dupFar);
+      const nearDistance = U.hamming32(sigBase.h1, sigNear.h1) + U.hamming32(sigBase.h2, sigNear.h2);
+      const farDistance = U.hamming32(sigBase.h1, sigFar.h1) + U.hamming32(sigBase.h2, sigFar.h2);
+      add("Near-duplicate text has small SimHash distance", "true", String(nearDistance <= U.NEAR_DUPLICATE_DISTANCE), nearDistance, "limit=" + U.NEAR_DUPLICATE_DISTANCE + " tokens=" + sigBase.tokens);
+      add("Unrelated text has large SimHash distance", "true", String(farDistance > U.NEAR_DUPLICATE_DISTANCE), farDistance, "limit=" + U.NEAR_DUPLICATE_DISTANCE + " tokens=" + sigFar.tokens);
+
+      const enNearA = U.duplicateSignature("The new update finally fixes the login bug, but the search page still freezes when I open my saved bookmarks.");
+      const enNearB = U.duplicateSignature("The new update finally fixes the login bug, but the search page still freezes when I open my saved folders.");
+      const enNearDistance = U.hamming32(enNearA.h1, enNearB.h1) + U.hamming32(enNearA.h2, enNearB.h2);
+      add("English near-duplicate has small SimHash distance", "true", String(enNearDistance <= U.NEAR_DUPLICATE_DISTANCE), enNearDistance, "limit=" + U.NEAR_DUPLICATE_DISTANCE + " tokens=" + enNearA.tokens);
+
+      const sigUrlA = U.duplicateSignature(dupBase + " https://one.example/a");
+      const sigUrlB = U.duplicateSignature(dupBase + " https://two.example/b");
+      const urlDistance = U.hamming32(sigUrlA.h1, sigUrlB.h1) + U.hamming32(sigUrlA.h2, sigUrlB.h2);
+      add("Different URLs do not break duplicate match", "true", String(urlDistance === 0), urlDistance, "dist=" + urlDistance);
+
+      const campaignBot = D.analyzeBot({
+        handle: "user_482913",
+        name: "User",
+        ageDays: 1200,
+        defaultAvatar: true,
+        hasAvatar: true,
+        postsInFeed: 1,
+        duplicateText: true,
+        duplicateCount: 4
+      }, dupBase);
+      add("Coordinated duplicate group is bot", "bot", campaignBot.label, campaignBot.score, "reasons=" + campaignBot.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const nearBot = D.analyzeBot({
+        handle: "user_482913",
+        name: "User",
+        ageDays: 1200,
+        defaultAvatar: true,
+        hasAvatar: true,
+        postsInFeed: 1,
+        nearDuplicateText: true,
+        nearDuplicateCount: 2
+      }, dupBase);
+      add("Near-duplicate campaign is bot", "bot", nearBot.label, nearBot.score, "reasons=" + nearBot.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const plainAuthor = D.analyzeBot({
+        handle: "user_482913",
+        name: "User",
+        ageDays: 1200,
+        defaultAvatar: true,
+        hasAvatar: true,
+        postsInFeed: 1
+      }, dupBase);
+      add("Controls: no duplicate signal is not bot", "true", String(plainAuthor.label !== "bot"), plainAuthor.score, "label=" + plainAuthor.label);
+
       const passed = results.filter(Boolean).length;
       const summary = document.getElementById("summary");
       summary.textContent = "PASS " + passed + " / " + results.length;

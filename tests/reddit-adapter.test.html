@@ -21,6 +21,7 @@
       comment.setAttribute("created-timestamp", "2025-01-01T00:00:00Z");
       comment.setAttribute("id", "t1_abc");
       comment.setAttribute("permalink", "/r/test/comments/abc/x/t1_abc/");
+      comment.setAttribute("avatar", "https://styles.redditmedia.com/t5_test/styles/profileIcon_test.png");
       const commentBody = document.createElement("div");
       commentBody.setAttribute("slot", "comment");
       commentBody.textContent = "This is a real test comment with enough words for the adapter to extract and analyze.";
@@ -54,10 +55,13 @@
       check("comment post age", c && c.authorMeta && c.authorMeta.postAgeDays > 0, c && c.authorMeta && c.authorMeta.postAgeDays);
       check("comment id", c && c.id.indexOf("reddit-") === 0, c && c.id);
       check("comment platform", c && c.platform === "Reddit", c && c.platform);
+      check("comment is marked as comment", c && c.isComment === true, String(c && c.isComment));
+      check("comment avatar from attribute", c && c.authorMeta && c.authorMeta.hasAvatar && c.authorMeta.avatarSrc.indexOf("styles.redditmedia.com") !== -1, c && c.authorMeta && c.authorMeta.avatarSrc);
 
       check("post text", p && p.text.indexOf("Test post title") !== -1 && p.text.indexOf("post body") !== -1, p && p.text);
       check("post author", p && p.author === "u/post_user", p && p.author);
       check("post age", p && p.authorMeta && p.authorMeta.postAgeDays > 0, p && p.authorMeta && p.authorMeta.postAgeDays);
+      check("post is not marked as comment", p && p.isComment === false, String(p && p.isComment));
 
       // Long threads must not be cut off at the generic 80-item feed cap.
       const manyComments = [];

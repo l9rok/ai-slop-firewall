@@ -34,6 +34,27 @@
     <p data-slop-text="1">Согласен.</p>
   </article>
 
+  <article class="post" data-slop-post="1" data-slop-id="camp-1" data-slop-site="demo" data-slop-platform="Demo"
+    data-slop-author="@user_482913" data-slop-handle="user_482913"
+    data-slop-verified="0" data-slop-default-avatar="1" data-slop-bio="">
+    <h2>Campaign 1</h2>
+    <p data-slop-text="1">Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после работы.</p>
+  </article>
+
+  <article class="post" data-slop-post="1" data-slop-id="camp-2" data-slop-site="demo" data-slop-platform="Demo"
+    data-slop-author="@user_731904" data-slop-handle="user_731904"
+    data-slop-verified="0" data-slop-default-avatar="1" data-slop-bio="">
+    <h2>Campaign 2</h2>
+    <p data-slop-text="1">Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после учёбы.</p>
+  </article>
+
+  <article class="post" data-slop-post="1" data-slop-id="camp-3" data-slop-site="demo" data-slop-platform="Demo"
+    data-slop-author="@user_905127" data-slop-handle="user_905127"
+    data-slop-verified="0" data-slop-default-avatar="1" data-slop-bio="">
+    <h2>Campaign 3</h2>
+    <p data-slop-text="1">Сегодня отличная погода для прогулки по парку, поэтому я решил выйти на улицу и немного размяться после обеда.</p>
+  </article>
+
   <script>
     window.addEventListener("error", function (event) {
       document.body.setAttribute("data-integration-error", String(event.message || "error"));
@@ -108,6 +129,12 @@
       const humanLabel = human && human.getAttribute("data-aislop-label");
       const peerLabel = peer && peer.getAttribute("data-aislop-label");
       const peerFlag = peer && peer.getAttribute("data-aislop-peer") === "1";
+      const camp1 = document.querySelector('[data-slop-id="camp-1"]');
+      const camp2 = document.querySelector('[data-slop-id="camp-2"]');
+      const camp3 = document.querySelector('[data-slop-id="camp-3"]');
+      const camp1Bot = camp1 && camp1.getAttribute("data-aislop-bot") === "1";
+      const camp2Bot = camp2 && camp2.getAttribute("data-aislop-bot") === "1";
+      const camp3Bot = camp3 && camp3.getAttribute("data-aislop-bot") === "1";
       const badges = document.querySelectorAll(".aislop-badge-host").length;
       const aiHost = ai && ai.querySelector(".aislop-badge-host");
       const aiPanel = aiHost && aiHost.shadowRoot && aiHost.shadowRoot.querySelector(".panel");
@@ -117,9 +144,10 @@
       const ageChip = chips.some(function (text) { return text.indexOf("Возраст") === 0; });
       const postsChip = chips.some(function (text) { return text.indexOf("Постов в ленте") === 0; });
       const displayOk = !!(deep && deep.open && avatar && ageChip && postsChip);
-      if ((aiLabel && humanLabel && peerLabel) || tries > 80) {
+      if ((aiLabel && humanLabel && peerLabel && (camp2Bot || camp3Bot)) || tries > 80) {
         clearInterval(timer);
-        const pass = aiLabel === "ai" && humanLabel === "human" && peerLabel === "ai" && peerFlag && badges === 3 && displayOk;
+        const pass = aiLabel === "ai" && humanLabel === "human" && peerLabel === "ai" && peerFlag &&
+          badges === 6 && displayOk && !camp1Bot && camp2Bot && camp3Bot;
         document.body.setAttribute("data-integration", pass ? "PASS" : "FAIL");
         document.body.setAttribute("data-integration-ai", String(aiLabel));
         document.body.setAttribute("data-integration-human", String(humanLabel));
@@ -127,7 +155,8 @@
         document.body.setAttribute("data-integration-peer-flag", String(peerFlag));
         document.body.setAttribute("data-integration-badges", String(badges));
         document.body.setAttribute("data-integration-display", String(displayOk));
-        document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " peer=" + peerLabel + " flag=" + peerFlag + " badges=" + badges + " display=" + displayOk;
+        document.body.setAttribute("data-integration-campaign", String(camp1Bot) + "/" + String(camp2Bot) + "/" + String(camp3Bot));
+        document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " peer=" + peerLabel + " flag=" + peerFlag + " badges=" + badges + " display=" + displayOk + " campaign=" + camp1Bot + "/" + camp2Bot + "/" + camp3Bot;
       }
     }, 100);
   </script>

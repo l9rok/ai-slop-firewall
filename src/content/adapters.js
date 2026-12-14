@@ -227,7 +227,16 @@
 
   function redditExtract(el) {
     const tag = (el.tagName || "").toLowerCase();
-    const isPost = tag === "shreddit-post" || attr(el, "data-testid") === "post-container" || el.classList.contains("thing");
+    const isComment = tag === "shreddit-comment" ||
+      attr(el, "data-testid") === "comment" ||
+      attr(el, "data-type") === "comment" ||
+      el.classList.contains("comment") ||
+      !!el.querySelector('[slot="comment"]');
+    const isPost = !isComment && (
+      tag === "shreddit-post" ||
+      attr(el, "data-testid") === "post-container" ||
+      el.classList.contains("thing")
+    );
     const title = attr(el, "post-title") || txt(el, ["h1", "h2", '[slot="title"]']);
     const body = txt(el, [
       '[slot="text-body"]',
@@ -250,7 +259,10 @@
       '[data-testid="author-avatar"] img',
       "img.avatar"
     ]);
-    const avatarSrc = avatarEl ? (avatarEl.currentSrc || avatarEl.src || "") : "";
+    // Modern shreddit-comment exposes the avatar URL as an attribute; older
+    // markup renders an <img>. Missing this made every Reddit comment look
+    // avatar-less and added a false bot signal.
+    const avatarSrc = (avatarEl ? (avatarEl.currentSrc || avatarEl.src || "") : "") || attr(el, "avatar");
     const images = extractImages(el, ['img[src*="preview.redd.it"]', 'img[src*="i.redd.it"]', 'img[src*="external-preview.redd.it"]']);
     const videoEl = el.querySelector("video, shreddit-player");
     const video = videoEl ? {
@@ -259,7 +271,7 @@
       disclosure: "",
       channel: author
     } : null;
-    const id = attr(el, "id") || attr(el, "permalink") || "reddit-" + U.hashText(text);
+    const id = attr(el, "id") || attr(el, "thingid") || attr(el, "permalink") || "reddit-" + U.hashText(text);
     return {
       platform: PLATFORMS.reddit,
       id: "reddit-" + String(id).replace(/[^\w-]/g, "").slice(0, 80),
@@ -278,6 +290,7 @@
       },
       images: images,
       video: video,
+      isComment: isComment,
       element: el
     };
   }

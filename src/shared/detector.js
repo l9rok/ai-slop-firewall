@@ -358,6 +358,7 @@
   function analyzeBot(authorMeta, text) {
     const meta = authorMeta || {};
     const reasons = [];
+    const priorityReasons = [];
     let score = 0;
     const handle = String(meta.handle || meta.author || "").replace(/^@/, "");
     const name = String(meta.name || meta.authorName || "");
@@ -415,8 +416,28 @@
       reasons.push({ side: "bot", label: msg("Повторяющиеся посты в ленте", "Repeated posts in the feed") });
     }
     if (meta.duplicateText) {
+      const group = Math.max(2, Number(meta.duplicateCount || 2));
+      score += group >= 4 ? 0.3 : 0.22;
+      priorityReasons.push({
+        side: "bot",
+        label: group >= 3
+          ? msg("Одинаковый текст у " + group + " авторов", "Same text under " + group + " authors")
+          : msg("Тот же текст встречается у другого автора", "Same text appears under another author")
+      });
+    }
+    if (meta.nearDuplicateText) {
+      const group = Math.max(1, Number(meta.nearDuplicateCount || 1));
       score += 0.22;
-      reasons.push({ side: "bot", label: msg("Тот же текст встречается у другого автора", "Same text appears under another author") });
+      priorityReasons.push({
+        side: "bot",
+        label: group > 1
+          ? msg("Похожий текст уже встречался у " + group + " авторов", "Similar text already appeared under " + group + " authors")
+          : msg("Похожий текст уже встречался у другого автора", "Similar text already appeared under another author")
+      });
+    }
+    if (meta.repeatedText) {
+      score += 0.15;
+      priorityReasons.push({ side: "bot", label: msg("Автор повторяет один и тот же текст", "Author repeats the same text") });
     }
     if (meta.verified) {
       score -= 0.22;
@@ -445,7 +466,7 @@
 
     score = U.clamp(score, 0, 1);
     const label = score >= 0.6 ? "bot" : score >= 0.4 ? "suspicious" : "human";
-    return { score: score, label: label, reasons: reasons.slice(0, 4) };
+    return { score: score, label: label, reasons: priorityReasons.concat(reasons).slice(0, 4) };
   }
 
   function buildAccount(meta, bot, trusted) {
@@ -491,9 +512,31 @@
       available = true;
     }
     if (m.duplicateText) {
-      trust -= 0.15;
+      const group = Math.max(2, Number(m.duplicateCount || 2));
+      trust -= group >= 4 ? 0.2 : 0.15;
       available = true;
-      reasons.push({ side: "ai", label: msg("Тот же текст встречается у другого автора", "Same text appears under another author") });
+      reasons.unshift({
+        side: "ai",
+        label: group >= 3
+          ? msg("Одинаковый текст у " + group + " авторов", "Same text under " + group + " authors")
+          : msg("Тот же текст встречается у другого автора", "Same text appears under another author")
+      });
+    }
+    if (m.nearDuplicateText) {
+      const group = Math.max(1, Number(m.nearDuplicateCount || 1));
+      trust -= 0.12;
+      available = true;
+      reasons.unshift({
+        side: "ai",
+        label: group > 1
+          ? msg("Похожий текст уже встречался у " + group + " авторов", "Similar text already appeared under " + group + " authors")
+          : msg("Похожий текст уже встречался у другого автора", "Similar text already appeared under another author")
+      });
+    }
+    if (m.repeatedText) {
+      trust -= 0.08;
+      available = true;
+      reasons.unshift({ side: "ai", label: msg("Автор повторяет один и тот же текст", "Author repeats the same text") });
     }
     if (m.defaultAvatar) {
       trust -= 0.15;
@@ -556,6 +599,10 @@
       bio: m.bio || "",
       postsInFeed: m.postsInFeed || 0,
       duplicateText: !!m.duplicateText,
+      nearDuplicateText: !!m.nearDuplicateText,
+      repeatedText: !!m.repeatedText,
+      duplicateCount: Number(m.duplicateCount || 0),
+      nearDuplicateCount: Number(m.nearDuplicateCount || 0),
       localHistory: history ? {
         seen: Number(history.seen || 0),
         ai: Number(history.ai || 0),
@@ -1021,7 +1068,7 @@
     }
 
     return {
-      version: "0.4.4",
+      version: "0.4.5",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

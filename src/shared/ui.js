@@ -377,6 +377,8 @@
     if (account.verified) chips.push(t(entry, "accountVerified"));
     if (showPosts && account.postsInFeed) chips.push(`${t(entry, "accountPosts")}: ${account.postsInFeed}`);
     if (account.duplicateText) chips.push(t(entry, "accountDuplicates"));
+    if (account.nearDuplicateText) chips.push(t(entry, "accountNearDuplicates"));
+    if (account.repeatedText) chips.push(t(entry, "accountRepeats"));
     if (account.defaultAvatar) chips.push(t(entry, "accountDefaultAvatar"));
     if (account.localHistory) {
       chips.push(`${t(entry, "accountHistory")}: ${account.localHistory.seen || 0} ${t(entry, "accountSeen")}`);
