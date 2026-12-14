@@ -455,10 +455,11 @@
     }
 
     const videoAnalysis = showReasons && result.video && result.video.analysis;
-    const videoHtml = videoAnalysis && videoAnalysis.label === "ai"
+    const videoHasReasons = !!(videoAnalysis && videoAnalysis.reasons && videoAnalysis.reasons.length);
+    const videoHtml = videoAnalysis && (videoAnalysis.label === "ai" || videoHasReasons)
       ? `<div class="section"><div class="section-title">${U.escapeHtml(t(entry, "videoSignals"))}</div>${videoAnalysis.suppressed
           ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSuppressed"))}</div>`
-          : `<ul class="reasons">${reasonList(videoAnalysis.reasons, "ai", lang)}</ul>`}<div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
+          : `${videoAnalysis.label !== "ai" ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSignalsPartial"))}</div>` : ""}<ul class="reasons">${reasonList(videoAnalysis.reasons, videoAnalysis.label === "ai" ? "ai" : "unknown", lang)}</ul>`}<div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
       : "";
 
     const noReasons = showReasons && (!aiReasons.length && !humanReasons.length)

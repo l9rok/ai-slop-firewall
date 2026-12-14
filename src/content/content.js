@@ -55,7 +55,9 @@
   function captureProfileAge() {
     const path = location.pathname || "";
     let name = "";
+    let youtubeChannel = false;
     if (site === "youtube" && (path.indexOf("/@") === 0 || path.indexOf("/channel/") === 0 || path.indexOf("/c/") === 0)) {
+      youtubeChannel = true;
       name = (
         (document.querySelector("ytd-channel-name #text, h1 yt-formatted-string, h1") || {}).innerText ||
         document.title.replace(/\s*-\s*YouTube\s*$/i, "")
@@ -72,21 +74,53 @@
     }
     if (!name) return;
     const body = (document.body.innerText || "").slice(0, 50000);
+    let ageDays = null;
     const match = body.match(/(?:Joined|Дата присоединения|Присоединился|Дата регистрации)\s*:?\s*([^\n]{4,60})/i);
-    if (!match) return;
-    const ageDays = U.parseAgeDays(match[1]);
-    if (ageDays == null) return;
+    if (match) ageDays = U.parseAgeDays(match[1]);
+    let stats = { subscribers: null, videoCount: null };
+    if (youtubeChannel) {
+      stats = U.parseChannelStats(body);
+      if (ageDays == null) {
+        try {
+          const scripts = document.querySelectorAll("script");
+          for (let i = 0; i < scripts.length; i++) {
+            const raw = scripts[i].textContent || "";
+            if (raw.indexOf("joinedDateText") === -1) continue;
+            const joined = raw.match(/"joinedDateText":\{"(?:content|simpleText)":"([^"]+)"/);
+            if (joined) {
+              ageDays = U.parseAgeDays(joined[1]);
+              if (ageDays != null) break;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    if (ageDays == null && stats.videoCount == null && stats.subscribers == null) return;
     const key = S.authorKey(site, name);
     const entry = authorHistory[key] || {
       seen: 0, ai: 0, human: 0, firstSeen: Date.now(), lastSeen: Date.now()
     };
-    if (entry.ageDays === ageDays) return;
-    entry.ageDays = ageDays;
-    entry.ageSource = "profile";
+    let changed = false;
+    if (ageDays != null && entry.ageDays !== ageDays) {
+      entry.ageDays = ageDays;
+      entry.ageSource = "profile";
+      changed = true;
+    }
+    if (stats.videoCount != null && entry.videoCount !== stats.videoCount) {
+      entry.videoCount = stats.videoCount;
+      entry.videoCountSource = "profile";
+      changed = true;
+    }
+    if (stats.subscribers != null && entry.subscribers !== stats.subscribers) {
+      entry.subscribers = stats.subscribers;
+      entry.subscriberSource = "profile";
+      changed = true;
+    }
+    if (!changed) return;
     entry.lastSeen = Date.now();
     authorHistory[key] = entry;
     scheduleAuthorHistorySave();
-    log("profile age", name, ageDays);
+    log("profile signals", name, ageDays, stats.videoCount, stats.subscribers);
     if (active) {
       resetPage();
       scan();
@@ -178,6 +212,8 @@
       handle: m.handle || "",
       reasons: [{ side: "human", label: { ru: "Автор в белом списке", en: "Author is whitelisted" } }],
       ageDays: ageDays,
+      videoCount: null,
+      subscribers: null,
       postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
       verified: !!m.verified,
       defaultAvatar: !!m.defaultAvatar,
@@ -200,7 +236,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.6",
+      version: "0.4.7",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -246,6 +282,10 @@
     ].join(",");
   }
 
+  function isYoutubeChannelPage() {
+    return site === "youtube" && /^\/(?:@|channel\/|c\/)/.test(location.pathname || "");
+  }
+
   function processItem(el) {
     if (!el || processed.has(el)) return;
     processed.add(el);
@@ -260,10 +300,13 @@
 
     const authorKey = String(data.author || data.authorName || "").trim().toLowerCase();
     const isComment = !!data.isComment;
-    // A single Reddit thread often has many comments from the same person.
-    // Only top-level posts count toward the "posts in feed" bot signal.
+    const onYoutubeChannelPage = isYoutubeChannelPage();
+    // A single Reddit thread often has many comments from the same person,
+    // and a YouTube channel page lists many videos from one channel. Neither
+    // should count as "many posts in the feed".
+    const countAsPost = !isComment && !onYoutubeChannelPage;
     let postsInFeed = 0;
-    if (authorKey && !isComment) {
+    if (authorKey && countAsPost) {
       postsInFeed = (postCounts.get(authorKey) || 0) + 1;
       postCounts.set(authorKey, postsInFeed);
     }
@@ -277,11 +320,13 @@
         firstSeen: Date.now(),
         lastSeen: Date.now()
       };
-      if (!isComment) entry.seen = (entry.seen || 0) + 1;
+      if (countAsPost) entry.seen = (entry.seen || 0) + 1;
       entry.lastSeen = Date.now();
       authorHistory[historyKey] = entry;
       scheduleAuthorHistorySave();
-      if (!isComment || entry.seen > 0 || entry.ai > 0 || entry.human > 0) localHistory = entry;
+      const hasHistory = entry.seen > 0 || entry.ai > 0 || entry.human > 0 ||
+        entry.ageDays != null || entry.videoCount != null || entry.subscribers != null;
+      if (!isComment || hasHistory) localHistory = entry;
     }
 
     const hash = U.hashText(text);

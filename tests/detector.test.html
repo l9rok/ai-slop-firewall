@@ -346,6 +346,50 @@
       }, dupBase);
       add("Controls: no duplicate signal is not bot", "true", String(plainAuthor.label !== "bot"), plainAuthor.score, "label=" + plainAuthor.label);
 
+      const countOk = U.parseCount("46,9 млн") === 46900000 &&
+        U.parseCount("1,7 тыс.") === 1700 &&
+        U.parseCount("4.57M") === 4570000 &&
+        U.parseCount("1 767") === 1767 &&
+        U.parseCount("1,234") === 1234;
+      add("Count parsing RU/EN suffixes", "true", String(countOk), null, [U.parseCount("46,9 млн"), U.parseCount("1,7 тыс."), U.parseCount("4.57M"), U.parseCount("1 767")].join("/"));
+
+      const chRu = U.parseChannelStats("YouTube\n@YouTube\n46,9 млн подписчиков\n1,7 тыс. видео");
+      const chEn = U.parseChannelStats("4.57M subscribers • 1.2K videos");
+      const chOk = chRu.subscribers === 46900000 && chRu.videoCount === 1700 && chEn.subscribers === 4570000 && chEn.videoCount === 1200;
+      add("Channel stats parsing RU/EN", "true", String(chOk), null, JSON.stringify({ ru: chRu, en: chEn }));
+
+      const aiVideoDisclosure = D.analyzeVideo({ description: "This video is AI-generated and made with Sora.", channel: "Neutral Stories" }, "");
+      add("Explicit AI-generated description is AI video", "ai", aiVideoDisclosure.label, aiVideoDisclosure.score, "reasons=" + aiVideoDisclosure.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const toolMention = D.analyzeVideo({ description: "In this tutorial we compare Sora and Veo for filmmakers and show our editing workflow.", channel: "Film Lab" }, "");
+      add("AI tool mention alone is not AI video", "true", String(toolMention.label !== "ai"), toolMention.score, "reasons=" + toolMention.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const conveyorAccount = { ageDays: 20, videoCount: 140, subscribers: 250, postsInFeed: 5, trust: 0.4, localHistory: { seen: 1 } };
+      const conveyor = D.analyzeVideo({ description: "A calm cooking video with a human host.", channel: "Cooking Lab" }, "", conveyorAccount);
+      add("Channel conveyor is AI video", "ai", conveyor.label, conveyor.score, "reasons=" + conveyor.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const oldChannel = D.analyzeVideo({ description: "A calm cooking video with a human host.", channel: "Cooking Lab" }, "", { ageDays: 3000, videoCount: 200, subscribers: 1000000, postsInFeed: 1, trust: 0.8 });
+      add("Established channel is not AI video", "true", String(oldChannel.label !== "ai"), oldChannel.score, "reasons=" + oldChannel.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const airChannel = D.analyzeVideo({ description: "A calm cooking video with a human host.", channel: "Air Cooking" }, "");
+      const airHasNameReason = airChannel.reasons.some(function (r) { return /Название канала|Channel name/.test(r.label.en || r.label.ru); });
+      add("Channel name Air is not flagged as AI", "false", String(airHasNameReason), airChannel.score, "reasons=" + airChannel.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const aiChannel = D.analyzeVideo({ description: "A calm cooking video with a human host.", channel: "AI Kitchen" }, "");
+      const aiHasNameReason = aiChannel.reasons.some(function (r) { return /Название канала|Channel name/.test(r.label.en || r.label.ru); });
+      add("Channel name AI token is flagged", "true", String(aiHasNameReason), aiChannel.score, "reasons=" + aiChannel.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
+      const titleOnly = D.analyze({
+        text: "Sora AI-generated synthetic neural network video",
+        analysisText: "",
+        author: "@neutral",
+        authorMeta: { handle: "neutral", name: "Neutral", ageDays: 1200, postsInFeed: 1 },
+        video: { title: "Sora AI-generated synthetic neural network video", description: "A calm cooking video with a human host.", disclosure: "", channel: "Cooking Lab" },
+        settings: { sensitivity: 60, detectBots: true, detectImages: true }
+      });
+      const titleVideoLabel = titleOnly.video && titleOnly.video.analysis && titleOnly.video.analysis.label;
+      add("Video title with AI words does not make video AI", "true", String(titleVideoLabel !== "ai"), titleOnly.video.analysis.score, "label=" + titleVideoLabel + " reasons=" + titleOnly.video.analysis.reasons.map(function (r) { return r.label.en; }).join(" | "));
+
       const passed = results.filter(Boolean).length;
       const summary = document.getElementById("summary");
       summary.textContent = "PASS " + passed + " / " + results.length;

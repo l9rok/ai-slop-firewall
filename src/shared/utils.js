@@ -271,6 +271,38 @@
     return (days / 365).toFixed(1).replace(".0", "") + " г.";
   };
 
+  NS.parseCount = function (value) {
+    if (typeof value === "number" && isFinite(value)) return Math.max(0, Math.round(value));
+    const text = String(value || "").replace(/\u00a0/g, " ").trim();
+    const match = text.match(/(\d[\d\s.,]*)\s*(billion|million|тыс\.?|млн|млрд|bn|k|m|b)?/i);
+    if (!match) return null;
+    let num = match[1].replace(/\s+/g, "");
+    const unit = String(match[2] || "").toLowerCase();
+    if (num.indexOf(",") !== -1 && num.indexOf(".") !== -1) {
+      num = num.replace(/,/g, "");
+    } else if (num.indexOf(",") !== -1) {
+      const after = num.split(",").pop();
+      if (!unit && after.length === 3) num = num.replace(/,/g, "");
+      else num = num.replace(",", ".");
+    }
+    let n = Number(num);
+    if (!isFinite(n)) return null;
+    if (/^(тыс|k)/.test(unit)) n *= 1000;
+    else if (/^(млн|million|m)/.test(unit)) n *= 1000000;
+    else if (/^(млрд|billion|bn|b)/.test(unit)) n *= 1000000000;
+    return Math.round(n);
+  };
+
+  NS.parseChannelStats = function (text) {
+    const body = String(text || "");
+    const sub = body.match(/((?:[0-9][0-9\s\u00a0.,]*)\s*(?:тыс\.?|млн|млрд|billion|million|bn|k|m|b)?)\s*(?:подписчик[а-яё]*|subscribers?)/iu);
+    const vid = body.match(/((?:[0-9][0-9\s\u00a0.,]*)\s*(?:тыс\.?|млн|млрд|billion|million|bn|k|m|b)?)\s*(?:видео|ролик[а-яё]*|videos?)/iu);
+    return {
+      subscribers: sub ? NS.parseCount(sub[1]) : null,
+      videoCount: vid ? NS.parseCount(vid[1]) : null
+    };
+  };
+
   NS.isPromotedText = function (text) {
     const s = (text || "").toLowerCase();
     return /(^|\n)\s*(promoted|sponsored|реклама|промо|advertisement)\s*($|\n)/i.test(s);

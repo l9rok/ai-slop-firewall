@@ -1,6 +1,6 @@
 /* Auto-generated from tools/lexicon.json. Do not edit by hand. */
 globalThis.AISlopLexicon = {
-  "version": "0.4.6",
+  "version": "0.4.7",
   "aiPhrases": {
     "en": [
       "as an ai language model",
@@ -1072,7 +1072,32 @@ globalThis.AISlopLexicon = {
     "синтетический контент",
     "сгенерировано",
     "изменено",
-    "нейросеть"
+    "ai generated video",
+    "ai-generated video",
+    "generated with ai",
+    "made with ai",
+    "created with ai",
+    "generated with sora",
+    "created with sora",
+    "made with sora",
+    "generated with veo",
+    "created with veo",
+    "made with veo",
+    "generated with runway",
+    "created with runway",
+    "made with runway",
+    "generated with kling",
+    "created with kling",
+    "made with kling",
+    "сгенерировано нейросетью",
+    "создано нейросетью",
+    "сделано нейросетью",
+    "создано с помощью ии",
+    "сделано с помощью ии",
+    "сгенерировано ии",
+    "ии-сгенерированное видео",
+    "видео создано ии",
+    "видео сгенерировано ии"
   ],
   "hardAiPhrases": {
     "en": [
@@ -1172,5 +1197,34 @@ globalThis.AISlopLexicon = {
       "в телеграм",
       "в вотсап"
     ]
-  }
+  },
+  "aiVideoToolKeywords": [
+    "sora",
+    "veo",
+    "veo 3",
+    "kling",
+    "kling ai",
+    "runway",
+    "runwayml",
+    "pika",
+    "luma",
+    "hailuo",
+    "minimax",
+    "wan ai",
+    "grok imagine",
+    "midjourney",
+    "stable diffusion",
+    "synthesia",
+    "heygen",
+    "elevenlabs",
+    "invideo",
+    "ai avatar",
+    "ии аватар",
+    "нейросеть",
+    "нейросети",
+    "нейросетью",
+    "ии-генерация",
+    "ии генерация",
+    "искусственный интеллект"
+  ]
 };

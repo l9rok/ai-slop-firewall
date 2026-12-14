@@ -457,6 +457,15 @@
     return dedupe(items);
   }
 
+  function youtubePageChannelName() {
+    const path = location.pathname || "";
+    if (!/^\/(?:@|channel\/|c\/)/.test(path)) return "";
+    const node = document.querySelector("yt-page-header-renderer h1, ytd-channel-name #text, ytd-c4-tabbed-header-renderer h1, #page-header h1");
+    const value = node ? String(node.innerText || node.textContent || "").trim() : "";
+    if (value) return value;
+    return String(document.title || "").replace(/\s*-\s*YouTube\s*$/i, "").trim();
+  }
+
   function youtubeExtract(el) {
     const tag = (el.tagName || "").toLowerCase();
     const isComment = tag === "ytd-comment-thread-renderer" || tag === "ytd-comment-view-model" || !!el.querySelector("#content-text");
@@ -464,9 +473,11 @@
     const title = isComment ? "" : txt(el, ["#video-title", "a#video-title", "h1 yt-formatted-string", "h1"]);
     const description = isComment ? "" : txt(el, ["#description-text", "#description", "#description-inline-expander", ".metadata-snippet-text"]);
     const commentText = isComment ? txt(el, ["#content-text", "yt-attributed-string#content-text"]) : "";
-    const author = isComment
+    let author = isComment
       ? txt(el, ["#author-text", "a#author-text", "#header-author a"])
       : txt(el, ["#channel-name a", "#channel-name", "ytd-channel-name a"]);
+    // Channel-page video cards often omit the channel name; use the page header.
+    if (!isComment && !author) author = youtubePageChannelName();
     const published = txt(el, ["#published-time-text", ".published-time-text", "#metadata-line"]);
     // Published time is video/comment age; it is not the channel's join date.
     const postAgeDays = U.parseAgeDays(published);

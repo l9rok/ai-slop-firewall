@@ -57,6 +57,21 @@
         data && data.analysisText
       );
 
+      const originalTitle = document.title;
+      document.title = "Test Channel - YouTube";
+      history.replaceState(null, "", "/@test-channel");
+      const channelCard = document.createElement("ytd-rich-item-renderer");
+      channelCard.style.cssText = "display:block;width:320px;height:120px;";
+      const channelCardTitle = document.createElement("a");
+      channelCardTitle.id = "video-title";
+      channelCardTitle.textContent = "Channel page video";
+      channelCard.appendChild(channelCardTitle);
+      fixtures.appendChild(channelCard);
+      const channelCardData = A.extract("youtube", channelCard);
+      history.replaceState(null, "", "/tests/youtube-adapter.test.html");
+      document.title = originalTitle;
+      check("channel-page card falls back to page channel name", channelCardData && channelCardData.author === "Test Channel", channelCardData && channelCardData.author);
+
       const passed = results.filter(Boolean).length;
       const status = document.getElementById("status");
       status.textContent = "PASS " + passed + " / " + results.length;
