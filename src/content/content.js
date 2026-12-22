@@ -245,7 +245,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.12",
+      version: "0.4.13",
       text: text,
       hash: hash,
       lang: U.detectLang(text),

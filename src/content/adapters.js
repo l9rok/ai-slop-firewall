@@ -460,7 +460,8 @@
     const innermost = items.filter(function (el) {
       return !items.some(function (other) { return other !== el && el.contains(other); });
     });
-    return dedupe(innermost);
+    // Long feeds/subscriptions can contain more than 80 videos; do not cap.
+    return dedupe(innermost, 0);
   }
 
   function youtubePageChannelName() {

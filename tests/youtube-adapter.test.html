@@ -100,6 +100,24 @@
       check("modern lockup published time", modernData && modernData.authorMeta && modernData.authorMeta.postAgeDays > 0, modernData && modernData.authorMeta && modernData.authorMeta.postAgeDays);
       check("modern lockup video id", modernData && modernData.videoId === "modern12345", modernData && modernData.videoId);
 
+      const bulk = [];
+      for (let i = 0; i < 90; i++) {
+        const card = document.createElement("yt-lockup-view-model");
+        card.style.cssText = "display:block;width:320px;height:120px;";
+        const link = document.createElement("a");
+        link.href = "/watch?v=bulk" + String(i).padStart(7, "0");
+        const heading = document.createElement("h3");
+        heading.textContent = "Bulk video " + i;
+        link.appendChild(heading);
+        card.appendChild(link);
+        fixtures.appendChild(card);
+        bulk.push(card);
+      }
+      const allVideos = A.getItems("youtube", document);
+      const queued = bulk.filter(function (el) { return allVideos.indexOf(el) !== -1; }).length;
+      check("no 80-video cap on YouTube", allVideos.length >= 91, String(allVideos.length));
+      check("all 90 bulk videos are queued", queued === 90, String(queued));
+
       const passed = results.filter(Boolean).length;
       const status = document.getElementById("status");
       status.textContent = "PASS " + passed + " / " + results.length;

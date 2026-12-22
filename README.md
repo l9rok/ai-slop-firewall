@@ -1,61 +1,61 @@
 # AI-Slop Firewall
 
-**Адблок для AI-мусора.** Локальный фильтр AI-текста, картинок, видео и ботов для X/Twitter, Reddit, YouTube, VK и Google Search.
+**An adblock for AI slop.** A local, explainable AI-content filter for X/Twitter, Reddit, YouTube, VK and Google Search.
 
 [![CI](https://github.com/l9rok/ai-slop-firewall/actions/workflows/ci.yml/badge.svg)](https://github.com/l9rok/ai-slop-firewall/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/l9rok/ai-slop-firewall?label=release)](https://github.com/l9rok/ai-slop-firewall/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platforms](https://img.shields.io/badge/platform-Chromium%20%7C%20Firefox%20%7C%20Opera-blue.svg)](#установка)
-[![Поддержать проект](https://img.shields.io/badge/Поддержать-проект-ff5c35)](https://donatex.gg/donate/l9rok)
+[![Platforms](https://img.shields.io/badge/platform-Chromium%20%7C%20Firefox%20%7C%20Opera-blue.svg)](#installation)
+[![Donate](https://img.shields.io/badge/Donate-ff5c35)](https://donatex.gg/donate/l9rok)
 
-> 💛 [Поддержать проект](https://donatex.gg/donate/l9rok) — если фильтр экономит тебе время.
+> 💛 [Support the project](https://donatex.gg/donate/l9rok) if the filter saves you time.
 
-![Демо-стенд AI-Slop Firewall](docs/screenshots/demo-feed.jpeg)
-
----
-
-## Что это
-
-AI-Slop Firewall помечает контент в лентах и поиске:
-
-- **AI / человек / неизвестно** — вероятность и уверенность, а не «приговор».
-- **Причины** — AI-клише, AI-оговорки, живая речь и соцсетевой сленг, спам-паттерны, ритм, голос, повторы, история аккаунта, боты, картинки и видео.
-- **Глубокий разбор** — видимый профиль текста, категории, согласие моделей и самые AI/человеческие предложения.
-- **Карточка аккаунта** — аватар, возраст, посты в ленте, доверие и локальная история; каждый блок можно скрыть в настройках.
-- **P2P-метки** — подписанные метки от доверенных пользователей без сервера. Вес метки снижается со временем, а конфликтующие метки разных пиров не применяются автоматически.
-- **Все комментарии Reddit** — длинные ветки не обрезаются после первых 80 элементов.
-- **Координированные повторы** — одинаковые и почти одинаковые тексты у разных авторов усиливают bot-сигнал; короткие «Согласен» и «спасибо» не считаются копипастой. Локальная память повторов работает между страницами, а попап показывает статистику повторов.
-- **YouTube-каналы-конвейеры** — если открыть страницу канала, расширение запоминает возраст, число видео и подписчиков и ловит высокую скорость загрузок, мало подписчиков относительно видео и частую выдачу роликов канала в ленте.
-- **Явные AI-подписи в YouTube** — «AI-generated», Sora/Veo/Kling/Runway/Midjourney, «сгенерировано нейросетью». Простое упоминание AI-инструмента в обзоре — только слабый сигнал, а название ролика не оценивается.
-- **Официальные AI-метки YouTube** — для превью рядом с экраном расширение запрашивает у YouTube только официальный бейдж «Made with AI» (запрос без cookies, кэш 30 дней для AI и 3 дня для «не AI»); переключатель есть в попапе и настройках. На YouTube метка маленькая и стоит справа от времени публикации, не выходя за карточку превью.
-- **Возраст и карма Reddit-аккаунтов** — через same-origin hover-card запрос с cookies браузера (без лимита на авторов, недельный кэш в локальной истории, отключается в попапе/настройках). Молодой аккаунт с высокой кармой постов получает дополнительный сигнал.
-- **Калибровка по вашему фидбеку** — локальные отметки «Это AI / Это человек» мягко сдвигают порог (±0.04), не меняя модель.
-- **Тепловая карта транскрипта и Copy JSON** — в панели видео показываются самые AI- и human-похожие предложения транскрипта, а вердикт можно скопировать как JSON без исходного текста.
-- **Локально** — текст и изображения не покидают браузер; единственный возможный сетевой запрос — публичный `videoId` для официальной AI-метки YouTube, и его можно выключить.
-
-Если **доверие аккаунта ≥ 60%**, AI-метка подавляется: показывается «Доверенный», а не «AI». Это защита от ложных обвинений старых/верифицированных авторов.
-
-AI-метка ставится только когда **признаков AI больше, чем признаков человека**. Если баланс равен или human-сигналов больше, уверенность снижается до «неизвестно», а в панели показывается счётчик признаков.
-
-Отдельный сигнал — **пунктуация одиночного предложения**. Если пост состоит из одного предложения и заканчивается точкой, это добавляет AI-признак; если точки в конце нет — human-признак. Это эвристика для соцсетей, а не приговор: формальные тексты тоже ставят точку.
-
-По умолчанию расширение **ничего не скрывает**: только ставит метку. Блюр, сворачивание и скрытие включаются в настройках.
-
-**Демо без установки:** [`src/demo/index.html`](src/demo/index.html) или `demo.cmd` → `http://127.0.0.1:8765/src/demo/index.html`.
+![AI-Slop Firewall interactive demo](docs/screenshots/demo-feed.png)
 
 ---
 
-## Скачать
+## What it is
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.12):
+AI-Slop Firewall labels content in feeds and search results instead of silently deciding what you should see:
 
-| Браузер | Файл |
+- **AI / Human / Unknown** — a probability and confidence estimate, not a verdict.
+- **Reasons** — AI clichés, explicit AI disclosures, casual human language, social slang, spam patterns, rhythm, voice, repetition, account history, bot signals, images and video context.
+- **Deep analysis** — a visible text profile, category breakdown, model agreement and the most AI-like / human-like sentences.
+- **Account card** — avatar, account age, posts in the feed, trust score, local history and feedback; each block can be hidden in settings.
+- **P2P labels** — signed labels from trusted peers with no server. Label weight decays over time, and conflicting peer votes are not applied automatically.
+- **All Reddit comments** — long threads are no longer cut off after the first 80 items.
+- **Coordinated repeats** — identical and near-identical texts across different authors increase the bot signal; short everyday replies like “agreed” or “thanks” are not treated as copy-paste. Local campaign memory works across pages, and the popup shows repeat statistics.
+- **YouTube channel conveyors** — visiting a channel page stores its age, video count and subscriber count locally. Signals include high upload rate (30+ videos in 180 days at 2+ videos/day), few subscribers relative to videos and many videos from one channel in the feed.
+- **Explicit AI signs on YouTube** — strong disclosure phrases in descriptions/subtitles (“AI-generated”, “made with Sora/Veo/Runway/Kling”, “generated by AI”, Russian equivalents). A plain mention of an AI tool in a review is only a weak signal, and the video title is never scored.
+- **Official YouTube AI labels** — for thumbnails near the viewport, the extension asks YouTube for its own “Made with AI” badge (no cookies, field-masked request, 30-day cache for AI and 3-day cache for non-AI). The small inline label sits right of the publication time, inside the video card. The feature can be disabled in the popup and options.
+- **Reddit account age and karma** — same-origin hover-card lookup on reddit.com with the browser’s normal cookies (no author limit, 7-day cache in local history, toggleable in popup/options). A young account with high post karma gets an extra signal.
+- **Feedback calibration** — local “This is AI / This is human” marks gently shift the AI threshold by up to ±0.04 after 3+ marks, without changing the model.
+- **Transcript highlights and Copy JSON** — video panels show the most AI-like and human-like transcript sentences, and any verdict can be copied as JSON without the original text.
+- **Local-first** — page text and images stay in the browser. The only optional network requests are the public `videoId` lookup for the official YouTube AI label and the Reddit hover-card request described below.
+
+If **account trust is ≥ 60%**, the AI label is suppressed and the account is shown as “Trusted” instead of “AI”. This is a deliberate guard against accusing established or verified authors.
+
+An AI label is only shown when **AI evidence outweighs human evidence**. If the balance is equal or human signals dominate, the label is reduced to “Unknown” and the panel shows the evidence counters.
+
+A separate signal is **single-sentence punctuation**: one sentence ending with a period adds an AI signal; one without a final period adds a human signal. This is a social-media heuristic, not a verdict — formal human writing also uses periods.
+
+By default the extension **hides nothing**: it only adds labels. Blur, collapse and hide actions are opt-in.
+
+**Try the demo without installing:** open [`src/demo/index.html`](src/demo/index.html) or run `demo.cmd` and visit `http://127.0.0.1:8765/src/demo/index.html`.
+
+---
+
+## Download
+
+Ready-to-install builds are on [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.13):
+
+| Browser | Package |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.12/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.12/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.12/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.13/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.13/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.13/ai-slop-firewall-firefox.zip) |
 
-Скачать весь код:
+Clone the source:
 
 ```bat
 git clone https://github.com/l9rok/ai-slop-firewall.git
@@ -63,134 +63,155 @@ git clone https://github.com/l9rok/ai-slop-firewall.git
 
 ---
 
-## Установка
+## Installation
 
-> Расширение ставится как **unpacked** (распакованное). Это нормально для MVP: так работают локальные сборки без магазина.
+> The extension is installed as an **unpacked** extension. This is intentional for the MVP: it runs locally without a store listing.
 
 ### Opera / Opera GX
 
-1. Скачай `ai-slop-firewall-opera.zip` и распакуй в папку.
-2. Открой `opera://extensions`.
-3. Включи **«Режим разработчика»**.
-4. Нажми **«Загрузить распакованное расширение»** и выбери папку с `manifest.json`.
-5. Закрепи **AI-Slop Firewall** на панели и нажми на иконку.
+1. Download `ai-slop-firewall-opera.zip` and extract it to a folder.
+2. Open `opera://extensions`.
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the folder containing `manifest.json`.
+5. Pin **AI-Slop Firewall** to the toolbar and open its popup.
 
-Из исходников: `install-opera.cmd` соберёт пакет, откроет папку и страницу расширений.
+From source, `install-opera.cmd` builds the package, opens the folder and opens the extensions page.
 
 ### Chrome / Edge
 
-1. Скачай `ai-slop-firewall-chrome.zip` и распакуй.
-2. Открой `chrome://extensions` или `edge://extensions`.
-3. Включи **Developer mode**.
-4. **Load unpacked** → выбери папку с `manifest.json`.
-5. Закрепи расширение и открой X, Reddit, YouTube, VK или Google.
+1. Download `ai-slop-firewall-chrome.zip` and extract it.
+2. Open `chrome://extensions` or `edge://extensions`.
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the folder containing `manifest.json`.
+5. Pin the extension and open X, Reddit, YouTube, VK or Google.
 
 ### Firefox
 
-1. Скачай `ai-slop-firewall-firefox.zip` и распакуй.
-2. Открой `about:debugging`.
-3. **This Firefox → Load Temporary Add-on**.
-4. Выбери `manifest.json` из распакованной папки.
+1. Download `ai-slop-firewall-firefox.zip` and extract it.
+2. Open `about:debugging`.
+3. Choose **This Firefox → Load Temporary Add-on**.
+4. Select `manifest.json` from the extracted folder.
 
-Firefox-пакет собран, но вживую не тестировался. Opera GX и Edge — Chromium MV3.
-
----
-
-## Как пользоваться
-
-1. **Открой ленту** X, Reddit, YouTube, VK или Google Search.
-2. На постах появятся метки: `AI 87%`, `Человек 78%`, `Бот`, `AI-видео`.
-3. **Нажми на метку** — откроется панель:
-   - вердикт и уверенность;
-   - **Аккаунт** — аватар, возраст (если виден), verified, посты в ленте, дубли, bio, локальный фидбек;
-   - **Аргументация** — AI-клише, человеческие маркеры, ритм, повторы;
-   - **Глубокий разбор** — открыт сразу: профиль, 6 категорий, согласие word/char/style, предложения;
-   - **Признаки бота / AI-видео / AI-картинки**;
-   - кнопки «Это человек / Это AI», белый список и «Скрыть/Показать».
-4. **Иконка расширения** — быстрые настройки:
-   - вкл/выкл фильтра;
-   - чувствительность;
-   - действие: метка / блюр / сворачивать / скрывать;
-   - **Аргументация** — показать/скрыть причины в панели;
-   - **Глубокий разбор** — показать/скрыть детальный блок;
-   - **Аватар / возраст / посты аккаунта** — показать/скрыть каждый блок отдельно;
-   - боты, картинки, статистика, P2P.
-5. **Белый список** — добавь автора в настройках, чтобы он не получал AI-метки.
-6. **P2P-синхронизация** — `Настройки → P2P-синхронизация`:
-   - передай свой peer code;
-   - добавь доверенных пиров;
-   - скачай bundle с подписанными метками;
-   - другой пользователь импортирует bundle — метки применятся автоматически.
+The Firefox package builds successfully but has not been tested live. Opera GX and Edge use Chromium MV3.
 
 ---
 
-## Что проверяется
+## Usage
 
-| Сайт | Что сканируется | Комментарии |
+1. **Open a feed** on X, Reddit, YouTube, VK or Google Search.
+2. Posts and cards receive labels such as `AI 87%`, `Human 78%`, `Bot`, `AI video` or a compact YouTube inline badge.
+3. **Click a label** to open the panel:
+   - verdict and confidence;
+   - **Account** — avatar, age when available, verified status, posts in the feed, duplicates, bio and local feedback;
+   - **Evidence** — AI clichés, human markers, rhythm, repetition, official YouTube labels;
+   - **Deep analysis** — open by default: text profile, six categories, word/char/style model agreement and sentence highlights;
+   - **Bot / AI video / AI image signals**;
+   - **This is human / This is AI**, whitelist and **Hide / Show** controls;
+   - **Copy JSON** for a privacy-safe report without the original text.
+4. **Extension popup** — quick controls:
+   - enable/disable the filter;
+   - sensitivity;
+   - default action: label / blur / collapse / hide;
+   - show/hide evidence and deep analysis;
+   - toggle avatar, account age and account posts blocks independently;
+   - bots, images, official YouTube AI labels, Reddit account lookup;
+   - statistics, including repeat counts, and P2P.
+5. **Whitelist** — add trusted authors in settings so they never receive AI labels.
+6. **P2P sync** — `Settings → P2P sync`:
+   - share your peer code;
+   - add trusted peers;
+   - export a bundle of signed labels;
+   - another user imports the bundle and labels are applied automatically when there is no peer conflict.
+
+---
+
+## How detection works
+
+AI-Slop Firewall combines several independent layers. Every decision is explainable in the panel.
+
+1. **Text model** — a lightweight local ensemble:
+   - word TF-IDF + logistic regression;
+   - character TF-IDF + logistic regression;
+   - stylometry features (sentence rhythm, vocabulary, punctuation, repetition, voice).
+2. **Lexicon and rule layer** — AI phrases, explicit AI disclaimers, human/casual markers, social slang and spam patterns. Rules only nudge the uncertain middle band; confident model decisions are not overridden silently.
+3. **Long-text analysis** — paragraph-level scoring for long posts and articles.
+4. **Bot and account layer** — handle patterns, bio keywords, default avatar, account age, post frequency, local feedback, duplicate and near-duplicate texts, repeated text by one author and P2P labels.
+5. **Campaign memory** — 64-bit SimHash fingerprints of 8+ word texts and hashed author IDs, stored locally in `chrome.storage.local` (up to 500 entries, 30-day TTL). No raw text or author names are stored. Exact duplicates, near-duplicates and repeated posts work across pages and tabs.
+6. **Reddit account enrichment** — optional hover-card lookup for account age and post/comment karma, cached for 7 days; no author cap.
+7. **YouTube video layer** — description, disclosure, transcript, thumbnail metadata, channel name, channel stats (age, video count, subscribers), upload frequency and official YouTube AI labels. Video titles are intentionally excluded.
+8. **Image layer** — generator keywords in URLs/captions/filenames, known generator sizes and metadata context. A full pixel-level vision model is not bundled.
+9. **Trust and evidence balance** — account trust ≥ 60% suppresses AI labels; AI evidence must outweigh human evidence; P2P votes decay over time and conflicts are not auto-applied.
+
+---
+
+## What is scanned
+
+| Site | What is scanned | Comments |
 |---|---|---|
-| X / Twitter | посты, изображения, видео | да |
-| Reddit | посты и комментарии (new Reddit) | да |
-| YouTube | **видео и канал-издатель** | **нет** |
-| VK | посты и комментарии (видимый DOM) | да, best-effort |
-| Google Search | органические результаты | — |
-| Демо-стенд | локальные карточки | — |
+| X / Twitter | posts, images, videos | yes |
+| Reddit | posts and comments (new Reddit and modern shreddit markup) | yes |
+| YouTube | **videos and the publishing channel** | **no** |
+| VK | posts and comments (visible DOM) | yes, best-effort |
+| Google Search | organic results | — |
+| Demo stand | local cards | — |
 
-На YouTube комментарии намеренно исключены, а **название видео не участвует в оценке**. Учитываются обложка, disclosure, описание/транскрипт (слабо), возраст канала (если виден на странице канала или уже сохранён локально), частота роликов и локальная история. Возраст канала подхватывается при посещении его страницы, если YouTube показывает `Joined`.
+YouTube comments are intentionally excluded, and **video titles are never scored**. The video score uses description/disclosure/transcript, thumbnail metadata, channel name, channel age/stats when available, video frequency and local history. All videos on a page are queued — there is no 80-item feed cap for YouTube.
 
-### Метрики модели
+### Model quality
 
-| Проверка | Accuracy | ROC-AUC |
+| Check | Accuracy | ROC-AUC |
 |---|---:|---:|
-| Смешанный тест EN+RU | **74.3%** | **83.2%** |
+| Mixed EN+RU test | **74.3%** | **83.2%** |
 | English (HC3) | 93.0% | 97.8% |
 | Russian (CoAT) | 65.9% | 71.8% |
 | MAGE test, held-out | 64.9% | 71.6% |
 
-Это вероятностный детектор, а не «детектор лжи». Подробности — [`docs/METRICS.md`](docs/METRICS.md); проверка признаков «мёртвого интернета» — [`docs/DEAD_INTERNET.md`](docs/DEAD_INTERNET.md).
+This is a probabilistic detector, not a lie detector. Details: [`docs/METRICS.md`](docs/METRICS.md); dead-internet signals and limits: [`docs/DEAD_INTERNET.md`](docs/DEAD_INTERNET.md).
 
-### Веб-проверка
+### Web holdout
 
-Отдельно проверял 10 human + 10 AI из MAGE test / ChangeMyView. После правок — **20/20** на tuning-наборе и **20/20** на отдельном blind-наборе. На 200 CMV-текстах: **165/200**, human **95/100**, AI **70/100**, ложных AI-меток на человеческих текстах — **0**. Добавлены короткие комментарии (24+ символов), OASST1-чаты и длинные тексты до 8000 символов, включая RAID long-form. Это development-проверка, не production-бенчмарк: [`docs/WEB_HOLDOUT.md`](docs/WEB_HOLDOUT.md) и [`docs/LEXICON_SOURCES.md`](docs/LEXICON_SOURCES.md).
-
----
-
-## Приватность
-
-- Контент анализируется **локально**; текст и изображения не отправляются на сервер.
-- Нет API платформ, cookies и аккаунта.
-- Настройки, статистика, фидбек и история авторов — в `chrome.storage.local`.
-- P2P передаёт только `fingerprint`, сайт, класс, оценку и автора; **не текст**. Bundle подписан ECDSA.
-- Подробнее — [`docs/PRIVACY.md`](docs/PRIVACY.md).
+A separate check used 10 human + 10 AI texts from MAGE test / ChangeMyView. After tuning: **20/20** on the tuning set and **20/20** on a separate blind set. On 200 CMV texts: **165/200**, human **95/100**, AI **70/100**, false AI labels on human texts: **0**. The model was also expanded with short comments (24+ characters), OASST1 chats and long texts up to 8,000 characters, including RAID long-form. This is a development check, not a production benchmark: [`docs/WEB_HOLDOUT.md`](docs/WEB_HOLDOUT.md) and [`docs/LEXICON_SOURCES.md`](docs/LEXICON_SOURCES.md).
 
 ---
 
-## Ограничения
+## Privacy and network requests
 
-- Детектор ошибается, особенно на коротких постах, иронии и формальном человеческом тексте.
-- **Объём текста и число абзацев не используются как аргумент AI** — только справочная строка.
-- Возраст аккаунта часто недоступен прямо в ленте; расширение честно пишет «неизвестен» и не подменяет его возрастом поста. На страницах профилей X, Reddit и YouTube возраст подхватывается из видимой даты `Joined`, если она есть.
-- P2P в MVP — подписанные bundle/код, не live-WebRTC. Импорт автоматический, передача вручную.
-- На YouTube название видео не оценивается; обложка анализируется по метаданным/контексту, без визуальной модели. Покадровый и аудио-анализ — roadmap.
-- Правило «доверие ≥ 60% подавляет AI» — сознательный компромисс: доверенный автор всё ещё может публиковать AI-контент.
-- Баланс признаков — эвристический счётчик видимых сигналов, а не абсолютная истина.
-- Точка в конце одиночного предложения — только один из сигналов; формальный человеческий текст тоже может её ставить.
-- Длинные CMV-примеры — гибрид «человек + AI-продолжение», а чистый RAID long sample небольшой. Длинные тексты поддерживаются, но не гарантируют production-точность.
-- Reddit/X/VK напрямую не скрейпятся (403/CAPTCHA); новые слова и бот-паттерны собраны из публичных датасетов, поисковых сниппетов и публичных статей.
-- DOM-селекторы платформ могут сломаться после редизайна; демо-стенд не зависит от них. VK особенно нестабилен: без логина доступна только часть страниц, селекторы best-effort.
-- Firefox-пакет собран, но вживую не тестировался.
-- Не используй метки для травли или автоматических обвинений авторов.
+- Content is analyzed **locally**; page text and images are not uploaded to any server.
+- There is no account, no analytics and no cloud model.
+- Settings, statistics, feedback, author history, campaign memory and YouTube label cache live in `chrome.storage.local`.
+- P2P bundles contain only `fingerprint`, site, label, score and author — **never the post text** — and are signed with ECDSA.
+- **Optional network request 1 — YouTube official AI label:** a field-masked `POST https://www.youtube.com/youtubei/v1/next` sends only the public `videoId`, without cookies, to read YouTube’s own AI badge. Toggle: `youtubeOfficialLabels`.
+- **Optional network request 2 — Reddit hover card:** a same-origin request to `www.reddit.com/svc/shreddit/user-hover-card/<author>` uses the browser’s normal reddit.com cookies to read account age and karma. Toggle: `redditHoverCard`. The extension does not read cookie values itself.
+- Details: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
 ---
 
-## Разработка
+## Limitations
 
-### Сборка
+- The detector makes mistakes, especially on short posts, irony and formal human writing.
+- **Text length and paragraph count are not used as AI evidence** — they are reference-only profile fields.
+- Account age is often unavailable directly in feeds; the UI says “unknown” rather than substituting post age. Profile pages for X, Reddit and YouTube capture visible join dates when available.
+- P2P in the MVP uses signed bundles/codes, not live WebRTC. Import is manual.
+- YouTube thumbnails are evaluated from metadata/context, not a bundled vision model. Frame-level and audio analysis are roadmap items.
+- The “trust ≥ 60% suppresses AI” rule is a deliberate trade-off: a trusted author can still publish AI content.
+- Evidence balance is a heuristic counter of visible signals, not absolute truth.
+- A final period on a single sentence is only one signal; formal human text can have one too.
+- Reddit/X/VK are not scraped directly (403/CAPTCHA); new phrases and bot patterns come from public datasets, search snippets and public articles.
+- Platform DOM selectors can break after redesigns; the demo stand does not depend on them. VK is especially unstable: without login only part of VK pages/DOM is available.
+- The Firefox package is built but not live-tested.
+- Do not use labels for harassment or automated accusations.
+
+---
+
+## Development
+
+### Build
 
 ```bat
 python tools\build.py
 ```
 
-Результат:
+Output:
 
 ```text
 dist/chrome
@@ -199,73 +220,92 @@ dist/opera
 dist/*.zip
 ```
 
-### Демо
+### Demo
 
 ```bat
 demo.cmd
 ```
 
-Или открой `src/demo/index.html` напрямую.
+Or open `src/demo/index.html` directly.
 
-### Тесты
+### Tests
 
-Детектор и адаптеры в реальном браузере:
+Start a local server:
 
 ```bat
 python -m http.server 8765 --bind 127.0.0.1
 ```
 
-Затем:
+Then open:
 
-- `http://127.0.0.1:8765/tests/detector.test.html` — 34/34
-- `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer + видимый deep/аккаунт
-- `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 8/8
-- `http://127.0.0.1:8765/tests/vk-adapter.test.html` — 15/15, VK-посты, modern comments и бейдж-анкор
-- `http://127.0.0.1:8765/tests/web-holdout.test.html` — реальный web-holdout fixture (14 human + 10 AI)
-- `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — 6/6, комментарии исключены, title не участвует в оценке
+- `http://127.0.0.1:8765/tests/detector.test.html` — 57/57
+- `http://127.0.0.1:8765/tests/content-integration.html` — AI/human/peer + deep/account + campaign memory
+- `http://127.0.0.1:8765/tests/youtube-adapter.test.html` — modern lockup, channel fallback, no 80-video cap
+- `http://127.0.0.1:8765/tests/youtube-label.test.html` — official YouTube label inline placement
+- `http://127.0.0.1:8765/tests/reddit-adapter.test.html` — 13/13
+- `http://127.0.0.1:8765/tests/reddit-hover.test.html` — hover-card age/karma lookup
+- `http://127.0.0.1:8765/tests/vk-adapter.test.html` — 15/15
+- `http://127.0.0.1:8765/tests/campaign-memory.test.html` — 12/12
+- `http://127.0.0.1:8765/tests/background.test.html` — 10/10
+- `http://127.0.0.1:8765/tests/peer.test.html` — 10/10
+- `http://127.0.0.1:8765/tests/web-holdout.test.html` — fixed web holdout fixture
+- `http://127.0.0.1:8765/tests/google-search.test.html` — search AI-slop check
 
-CI: `.github/workflows/ci.yml` → `tools/ci-tests.ps1` запускает все браузерные тесты в Edge/Chrome на Windows.
-- `http://127.0.0.1:8765/tests/peer.test.html` — 6/6, ECDSA-подписи
+CI: `.github/workflows/ci.yml` runs `tools/ci-tests.ps1` across all browser tests in Edge/Chrome on Windows.
 
-### Модель
+### Model
 
-Готовая модель лежит в [`src/shared/model.js`](src/shared/model.js). Переобучение:
+The ready model lives in [`src/shared/model.js`](src/shared/model.js). Retraining:
 
 ```bat
 python tools\train_model.py
 ```
 
-Нужны датасеты HC3/CoAT/MAGE и Python-зависимости (`scikit-learn`, `pandas`, `pyarrow`). Данные не входят в репозиторий; ссылки — в шапке `train_model.py` и [`NOTICE.md`](NOTICE.md).
+Requires HC3/CoAT/MAGE datasets and Python dependencies (`scikit-learn`, `pandas`, `pyarrow`). Data is not included in the repository; links are in the header of `train_model.py` and [`NOTICE.md`](NOTICE.md).
 
-### Структура
+### Project structure
 
 ```text
 src/
   manifest.*.json      Chrome / Firefox / Opera
-  shared/              модель, признаки, детектор, UI, storage, i18n, crypto
-  content/             адаптеры X/Reddit/YouTube/Google и content script
+  shared/              model, features, detector, UI, storage, i18n, crypto, campaign memory
+  content/             adapters for X/Reddit/YouTube/Google/VK and content script
   background/          service worker / background page
-  popup/               быстрые настройки на иконке
-  options/             полные настройки
-  onboarding/          первый запуск
-  peer/                P2P-синхронизация меток
-  demo/                интерактивный стенд
-landing/               лендинг
-tools/                 сборка, лексикон, обучение, иконки
-tests/                 browser-тесты
-docs/                  метрики, приватность, архитектура, питч
+  popup/               quick settings on the toolbar icon
+  options/             full settings
+  onboarding/          first-run flow
+  peer/                P2P label sync
+  demo/                interactive demo stand
+landing/               landing page
+tools/                 build, lexicon, training, icons
+tests/                 browser tests
+docs/                  metrics, privacy, dead-internet notes, architecture, pitch
 ```
 
 ---
 
-## Лицензии и данные
+## Licenses and data
 
-- Код — **MIT**, см. [`LICENSE`](LICENSE).
-- HC3 — CC-BY-SA-4.0, CoAT — Apache-2.0, MAGE — Apache-2.0.
-- Модель — производная от этих данных; атрибуция и условия — в [`NOTICE.md`](NOTICE.md).
+- Code: **MIT**, see [`LICENSE`](LICENSE).
+- HC3: CC-BY-SA-4.0, CoAT: Apache-2.0, MAGE: Apache-2.0.
+- The model is derived from these datasets; attribution and terms are in [`NOTICE.md`](NOTICE.md).
 
 ---
 
-## English summary
+## Contributing and feedback
 
-AI-Slop Firewall is a local, explainable AI-content filter for X, Reddit, YouTube, VK and Google. It labels text, images, videos and bot-like accounts as AI, human or unknown, shows reasons and confidence, and never uploads page content. The MVP includes a Chromium/Firefox/Opera extension, an interactive demo, a landing page, a trained lightweight model and honest evaluation metrics. It is a probabilistic tool, not an accusation engine.
+Issues and pull requests are welcome. Useful reports include:
+
+- the page URL and a short description of the expected label;
+- a **Copy JSON** report from the panel (no original text is included);
+- the browser, extension version and whether the issue is reproducible in the demo stand.
+
+For privacy or security questions, open an issue with the `privacy` or `security` label.
+
+---
+
+## Support
+
+If AI-Slop Firewall helps you, you can support development here:
+
+**https://donatex.gg/donate/l9rok**
