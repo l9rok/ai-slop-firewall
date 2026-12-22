@@ -368,6 +368,11 @@
         hoverEn.ageDays > 2000 && hoverEn.postKarma === 7946 && hoverEn.commentKarma === 197531;
       add("Reddit hover-card parsing RU/EN", "true", String(hoverOk), null, JSON.stringify({ ru: hoverRu, en: hoverEn }));
 
+      const nowMs = 1700000000000;
+      const freshCache = U.hoverCacheFresh({ hoverFetchedAt: nowMs - 6 * 86400000 }, nowMs);
+      const staleCache = U.hoverCacheFresh({ hoverFetchedAt: nowMs - 8 * 86400000 }, nowMs);
+      add("Reddit hover cache is weekly", "true", String(freshCache === true && staleCache === false), null, "fresh=" + freshCache + " stale=" + staleCache);
+
       const aiVideoDisclosure = D.analyzeVideo({ description: "This video is AI-generated and made with Sora.", channel: "Neutral Stories" }, "");
       add("Explicit AI-generated description is AI video", "ai", aiVideoDisclosure.label, aiVideoDisclosure.score, "reasons=" + aiVideoDisclosure.reasons.map(function (r) { return r.label.en; }).join(" | "));
 

@@ -13,6 +13,9 @@
   <shreddit-comment id="c1" author="Wendals87" created="2026-12-12T08:27:43Z" avatar="https://styles.redditmedia.com/avatar.png">
     <div slot="comment">lol idk man, i tried that workflow thing last week and it broke on the first step. spent two hours fixing it and then just did it by hand tbh.</div>
   </shreddit-comment>
+  <shreddit-comment id="c2" author="Wendals87" created="2026-12-12T08:28:43Z" avatar="https://styles.redditmedia.com/avatar.png">
+    <div slot="comment">yeah same here, tried it twice and went back to doing everything manually in a notebook.</div>
+  </shreddit-comment>
 
   <script>
     const SETTINGS = {
@@ -107,7 +110,7 @@
         const label = item.getAttribute("data-aislop-label");
         if ((ageChip && karmaChip && label) || tries > 60) {
           clearInterval(timer);
-          const pass = ageChip && karmaChip && label === "human" && fetchCalls >= 1;
+          const pass = ageChip && karmaChip && label === "human" && fetchCalls === 1;
           document.body.setAttribute("data-status", pass ? "PASS" : "FAIL");
           document.body.setAttribute("data-fetch-calls", String(fetchCalls));
           document.body.setAttribute("data-age-chip", String(ageChip));

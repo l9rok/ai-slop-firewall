@@ -355,6 +355,15 @@
     };
   };
 
+  NS.HOVER_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+  NS.hoverCacheFresh = function (entry, now) {
+    const ts = Number(entry && entry.hoverFetchedAt || 0);
+    if (!ts) return false;
+    const t = typeof now === "number" ? now : Date.now();
+    return t - ts < NS.HOVER_CACHE_TTL_MS;
+  };
+
   NS.parseRedditHoverCard = function (html) {
     let text = "";
     try {

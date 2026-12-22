@@ -42,7 +42,7 @@
   let youtubeObserver = null;
   const ytVideoIds = new WeakMap();
   let redditHoverFailures = new Set();
-  let redditHoverCount = 0;
+  let redditHoverPending = new Map();
 
   function log() {
     if (!DEBUG) return;
@@ -142,7 +142,7 @@
     textAuthors.clear();
     nearFingerprints = [];
     redditHoverFailures = new Set();
-    redditHoverCount = 0;
+    redditHoverPending = new Map();
     tabStats = { ai: 0, scanned: 0 };
     log("page reset");
   }
@@ -245,7 +245,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.9",
+      version: "0.4.10",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -370,13 +370,15 @@
 
   function maybeFetchRedditHoverCard(authorKey, rawAuthor, historyEntry) {
     if (site !== "reddit" || !settings || settings.redditHoverCard === false) return Promise.resolve(null);
-    if (!authorKey || !rawAuthor || !historyEntry || historyEntry.ageDays != null) return Promise.resolve(null);
+    if (!authorKey || !rawAuthor || !historyEntry) return Promise.resolve(null);
+    const key = S.authorKey(site, authorKey);
+    if (U.hoverCacheFresh(historyEntry, Date.now())) return Promise.resolve(null);
+    if (historyEntry.ageDays != null && historyEntry.ageSource !== "reddit-hover-card") return Promise.resolve(null);
+    if (redditHoverFailures.has(key)) return Promise.resolve(null);
+    if (redditHoverPending.has(key)) return redditHoverPending.get(key);
     const clean = String(rawAuthor || "").replace(/^u\//i, "").replace(/^@/, "").trim();
     if (!clean || /^\[deleted\]$/i.test(clean)) return Promise.resolve(null);
-    const key = S.authorKey(site, authorKey);
-    if (redditHoverFailures.has(key) || redditHoverCount >= 20) return Promise.resolve(null);
-    redditHoverCount++;
-    return fetch("/svc/shreddit/user-hover-card/" + encodeURIComponent(clean), {
+    const promise = fetch("/svc/shreddit/user-hover-card/" + encodeURIComponent(clean), {
       credentials: "include",
       headers: { "Accept": "text/html" }
     }).then(function (response) {
@@ -402,6 +404,7 @@
         redditHoverFailures.add(key);
         return null;
       }
+      historyEntry.hoverFetchedAt = Date.now();
       historyEntry.lastSeen = Date.now();
       authorHistory[key] = historyEntry;
       scheduleAuthorHistorySave();
@@ -411,7 +414,12 @@
       redditHoverFailures.add(key);
       log("reddit hover card failed", clean, err && err.message);
       return null;
+    }).then(function (result) {
+      redditHoverPending.delete(key);
+      return result;
     });
+    redditHoverPending.set(key, promise);
+    return promise;
   }
 
   function processItem(el) {
