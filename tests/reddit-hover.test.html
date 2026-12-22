@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Reddit hover-card account lookup</title>
+  <style>
+    body { margin: 0; padding: 20px; background: #0b0f14; color: #e5e7eb; font: 13px system-ui, sans-serif; }
+    shreddit-comment { display: block; width: 600px; min-height: 100px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div id="status">running</div>
+  <shreddit-comment id="c1" author="Wendals87" created="2026-12-12T08:27:43Z" avatar="https://styles.redditmedia.com/avatar.png">
+    <div slot="comment">lol idk man, i tried that workflow thing last week and it broke on the first step. spent two hours fixing it and then just did it by hand tbh.</div>
+  </shreddit-comment>
+
+  <script>
+    const SETTINGS = {
+      enabled: true,
+      language: "ru",
+      sites: { x: true, reddit: true, youtube: true, google: true, vk: true, demo: true },
+      sensitivity: 60,
+      action: "label",
+      showConfidence: true,
+      showReasons: true,
+      showDeep: true,
+      showAccountAvatar: true,
+      showAccountAge: true,
+      showAccountPosts: true,
+      animations: true,
+      detectBots: true,
+      detectImages: true,
+      youtubeOfficialLabels: true,
+      redditHoverCard: true,
+      optInSignals: false,
+      onboardingDone: true,
+      whitelist: []
+    };
+    const noop = function () {};
+    let fetchCalls = 0;
+    window.fetch = async function (url, options) {
+      if (String(url).indexOf("/svc/shreddit/user-hover-card/Wendals87") === -1) throw new Error("unexpected url: " + url);
+      if (!options || options.credentials !== "include") throw new Error("hover-card fetch must use cookies");
+      fetchCalls++;
+      return {
+        ok: true,
+        status: 200,
+        text: async function () {
+          return '<div data-testid="user-hover-card" class="user-hover-card">Wendals87 u/Wendals87 21 июн. 2018 г. 7 946 Карма за публикации 197 531 Карма за комментарии</div>';
+        }
+      };
+    };
+    const store = {
+      settings: SETTINGS,
+      stats: { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, images: 0, duplicates: 0, bySite: {} },
+      authorHistory: {},
+      peerLabels: {},
+      peerSettings: { autoApply: false, shareFeedback: false },
+      feedback: { items: [] }
+    };
+    window.chrome = {
+      storage: {
+        local: {
+          get: function (keys, cb) { if (cb) cb(store); },
+          set: function (values, cb) { if (cb) cb(); },
+          remove: function (keys, cb) { if (cb) cb(); }
+        },
+        onChanged: { addListener: noop }
+      },
+      runtime: {
+        sendMessage: function (message, cb) {
+          if (!cb) return;
+          if (message && message.type === "CAMPAIGN_TOUCH") { cb({ ok: true, campaign: null }); return; }
+          cb({ ok: true });
+        },
+        openOptionsPage: noop,
+        getURL: function (p) { return p; }
+      },
+      tabs: { create: noop, query: function (q, cb) { if (cb) cb([]); } }
+    };
+  </script>
+
+  <script src="../src/shared/lexicon.js"></script>
+  <script src="../src/shared/model.js"></script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/i18n.js"></script>
+  <script src="../src/shared/features.js"></script>
+  <script src="../src/shared/detector.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/shared/ui.js"></script>
+  <script src="../src/content/adapters.js"></script>
+  <script>
+    globalThis.AISlopAdapters.detectSite = function () { return { key: "reddit", name: "Reddit" }; };
+  </script>
+  <script src="../src/content/content.js"></script>
+  <script>
+    (function () {
+      let tries = 0;
+      const timer = setInterval(function () {
+        tries++;
+        const item = document.getElementById("c1");
+        const host = item.querySelector(".aislop-badge-host");
+        const shadow = host && host.shadowRoot;
+        const chips = shadow ? Array.from(shadow.querySelectorAll(".account-chip")).map(function (el) { return el.textContent || ""; }) : [];
+        const ageChip = chips.some(function (text) { return text.indexOf("Возраст") === 0 && text.indexOf("неизвестен") === -1; });
+        const karmaChip = chips.some(function (text) { return text.indexOf("Карма") === 0 && text.indexOf("7946") !== -1 && text.indexOf("197531") !== -1; });
+        const label = item.getAttribute("data-aislop-label");
+        if ((ageChip && karmaChip && label) || tries > 60) {
+          clearInterval(timer);
+          const pass = ageChip && karmaChip && label === "human" && fetchCalls >= 1;
+          document.body.setAttribute("data-status", pass ? "PASS" : "FAIL");
+          document.body.setAttribute("data-fetch-calls", String(fetchCalls));
+          document.body.setAttribute("data-age-chip", String(ageChip));
+          document.body.setAttribute("data-karma-chip", String(karmaChip));
+          document.body.setAttribute("data-label", String(label));
+          document.body.setAttribute("data-chips", chips.join(" | "));
+          document.getElementById("status").textContent = pass ? "PASS" : "FAIL: calls=" + fetchCalls + " age=" + ageChip + " karma=" + karmaChip + " label=" + label + " chips=" + chips.join(" | ");
+        }
+      }, 100);
+    })();
+  </script>
+</body>
+</html>

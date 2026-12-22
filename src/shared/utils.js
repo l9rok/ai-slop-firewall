@@ -266,7 +266,23 @@
       окт: 9, октября: 9, ноя: 10, ноября: 10, дек: 11, декабря: 11
     };
 
-    // Absolute date: "Joined March 2020", "сентябрь 2020 г."
+    // Absolute date: "21 июн. 2018 г.", "Jun 21, 2018", "Joined March 2020".
+    const dayMonth = s.match(/(\d{1,2})\s+([a-zа-яё]+)\.?\s+(\d{4})/i);
+    if (dayMonth) {
+      const m = monthNames[dayMonth[2]];
+      if (m !== undefined) {
+        const d = new Date(Number(dayMonth[3]), m, Number(dayMonth[1]));
+        return Math.max(0, Math.round((now - d) / 86400000));
+      }
+    }
+    const monthDay = s.match(/([a-zа-яё]+)\.?\s+(\d{1,2}),?\s+(\d{4})/i);
+    if (monthDay) {
+      const m = monthNames[monthDay[1]];
+      if (m !== undefined) {
+        const d = new Date(Number(monthDay[3]), m, Number(monthDay[2]));
+        return Math.max(0, Math.round((now - d) / 86400000));
+      }
+    }
     const monthMatch = s.match(/([a-zа-яё]+)\s+(\d{4})/i);
     if (monthMatch) {
       const m = monthNames[monthMatch[1]];
@@ -336,6 +352,29 @@
     return {
       subscribers: sub ? NS.parseCount(sub[1]) : null,
       videoCount: vid ? NS.parseCount(vid[1]) : null
+    };
+  };
+
+  NS.parseRedditHoverCard = function (html) {
+    let text = "";
+    try {
+      if (typeof DOMParser !== "undefined") {
+        const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+        const card = doc.querySelector('[data-testid="user-hover-card"], .user-hover-card');
+        const node = card || doc.body;
+        text = node ? (node.innerText || node.textContent || "") : "";
+      }
+    } catch (_) {}
+    if (!text) text = String(html || "");
+    const dateMatch = text.match(/(\d{1,2}\s+[a-zа-яё]+\.?\s+\d{4}(?:\s*г\.?)?)/i) ||
+      text.match(/([a-zа-яё]+\.?\s+\d{1,2},?\s+\d{4})/i) ||
+      text.match(/(\d{1,2}[./]\d{1,2}[./]\d{4})/);
+    const post = text.match(/((?:[0-9]{1,3}(?:[ \u00a0][0-9]{3})+|[0-9][0-9.,]*))\s*(?:Карма за публикации|Post karma)/i);
+    const comment = text.match(/((?:[0-9]{1,3}(?:[ \u00a0][0-9]{3})+|[0-9][0-9.,]*))\s*(?:Карма за комментарии|Comment karma)/i);
+    return {
+      ageDays: dateMatch ? NS.parseAgeDays(dateMatch[1]) : null,
+      postKarma: post ? NS.parseCount(post[1]) : null,
+      commentKarma: comment ? NS.parseCount(comment[1]) : null
     };
   };
 

@@ -139,6 +139,7 @@
     $("detectBots").checked = settings.detectBots !== false;
     $("detectImages").checked = settings.detectImages !== false;
     $("youtubeOfficialLabels").checked = settings.youtubeOfficialLabels !== false;
+    $("redditHoverCard").checked = settings.redditHoverCard !== false;
     renderSiteRows();
     renderSiteStatus();
   }
@@ -212,6 +213,9 @@
     });
     $("youtubeOfficialLabels").addEventListener("change", function (event) {
       save({ youtubeOfficialLabels: event.target.checked });
+    });
+    $("redditHoverCard").addEventListener("change", function (event) {
+      save({ redditHoverCard: event.target.checked });
     });
     $("openOptions").addEventListener("click", function () {
       S.openOptions();

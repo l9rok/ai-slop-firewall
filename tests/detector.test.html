@@ -358,6 +358,16 @@
       const chOk = chRu.subscribers === 46900000 && chRu.videoCount === 1700 && chEn.subscribers === 4570000 && chEn.videoCount === 1200;
       add("Channel stats parsing RU/EN", "true", String(chOk), null, JSON.stringify({ ru: chRu, en: chEn }));
 
+      const ageRu = U.parseAgeDays("21 июн. 2018 г.");
+      const ageEn = U.parseAgeDays("Jun 21, 2018");
+      add("Age parsing RU/EN day-month-year", "true", String(ageRu > 2000 && ageEn > 2000), null, "ru=" + Math.round(ageRu) + " en=" + Math.round(ageEn));
+
+      const hoverRu = U.parseRedditHoverCard('<div data-testid="user-hover-card">Wendals87 u/Wendals87 21 июн. 2018 г. 7 946 Карма за публикации 197 531 Карма за комментарии</div>');
+      const hoverEn = U.parseRedditHoverCard('<div class="user-hover-card">name u/name Jun 21, 2018 7,946 Post karma 197,531 Comment karma</div>');
+      const hoverOk = hoverRu.ageDays > 2000 && hoverRu.postKarma === 7946 && hoverRu.commentKarma === 197531 &&
+        hoverEn.ageDays > 2000 && hoverEn.postKarma === 7946 && hoverEn.commentKarma === 197531;
+      add("Reddit hover-card parsing RU/EN", "true", String(hoverOk), null, JSON.stringify({ ru: hoverRu, en: hoverEn }));
+
       const aiVideoDisclosure = D.analyzeVideo({ description: "This video is AI-generated and made with Sora.", channel: "Neutral Stories" }, "");
       add("Explicit AI-generated description is AI video", "ai", aiVideoDisclosure.label, aiVideoDisclosure.score, "reasons=" + aiVideoDisclosure.reasons.map(function (r) { return r.label.en; }).join(" | "));
 

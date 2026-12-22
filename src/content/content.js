@@ -41,6 +41,8 @@
   let feedbackShift = 0;
   let youtubeObserver = null;
   const ytVideoIds = new WeakMap();
+  let redditHoverFailures = new Set();
+  let redditHoverCount = 0;
 
   function log() {
     if (!DEBUG) return;
@@ -139,6 +141,8 @@
     postCounts.clear();
     textAuthors.clear();
     nearFingerprints = [];
+    redditHoverFailures = new Set();
+    redditHoverCount = 0;
     tabStats = { ai: 0, scanned: 0 };
     log("page reset");
   }
@@ -217,6 +221,8 @@
       ageDays: ageDays,
       videoCount: null,
       subscribers: null,
+      postKarma: null,
+      commentKarma: null,
       postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
       verified: !!m.verified,
       defaultAvatar: !!m.defaultAvatar,
@@ -239,7 +245,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.8",
+      version: "0.4.9",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -362,6 +368,52 @@
     youtubeObserver.observe(el);
   }
 
+  function maybeFetchRedditHoverCard(authorKey, rawAuthor, historyEntry) {
+    if (site !== "reddit" || !settings || settings.redditHoverCard === false) return Promise.resolve(null);
+    if (!authorKey || !rawAuthor || !historyEntry || historyEntry.ageDays != null) return Promise.resolve(null);
+    const clean = String(rawAuthor || "").replace(/^u\//i, "").replace(/^@/, "").trim();
+    if (!clean || /^\[deleted\]$/i.test(clean)) return Promise.resolve(null);
+    const key = S.authorKey(site, authorKey);
+    if (redditHoverFailures.has(key) || redditHoverCount >= 20) return Promise.resolve(null);
+    redditHoverCount++;
+    return fetch("/svc/shreddit/user-hover-card/" + encodeURIComponent(clean), {
+      credentials: "include",
+      headers: { "Accept": "text/html" }
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.text();
+    }).then(function (html) {
+      const card = U.parseRedditHoverCard(html);
+      let changed = false;
+      if (card.ageDays != null) {
+        historyEntry.ageDays = card.ageDays;
+        historyEntry.ageSource = "reddit-hover-card";
+        changed = true;
+      }
+      if (card.postKarma != null) {
+        historyEntry.postKarma = card.postKarma;
+        changed = true;
+      }
+      if (card.commentKarma != null) {
+        historyEntry.commentKarma = card.commentKarma;
+        changed = true;
+      }
+      if (!changed) {
+        redditHoverFailures.add(key);
+        return null;
+      }
+      historyEntry.lastSeen = Date.now();
+      authorHistory[key] = historyEntry;
+      scheduleAuthorHistorySave();
+      log("reddit hover card", clean, card.ageDays, card.postKarma, card.commentKarma);
+      return historyEntry;
+    }).catch(function (err) {
+      redditHoverFailures.add(key);
+      log("reddit hover card failed", clean, err && err.message);
+      return null;
+    });
+  }
+
   function processItem(el) {
     if (!el || processed.has(el)) return;
     processed.add(el);
@@ -387,6 +439,7 @@
       postCounts.set(authorKey, postsInFeed);
     }
     let localHistory = null;
+    let historyEntry = null;
     if (authorKey) {
       const historyKey = S.authorKey(site, authorKey);
       const entry = authorHistory[historyKey] || {
@@ -400,10 +453,12 @@
       entry.lastSeen = Date.now();
       authorHistory[historyKey] = entry;
       scheduleAuthorHistorySave();
+      historyEntry = entry;
       const hasHistory = entry.seen > 0 || entry.ai > 0 || entry.human > 0 ||
         entry.ageDays != null || entry.videoCount != null || entry.subscribers != null;
       if (!isComment || hasHistory) localHistory = entry;
     }
+    const hoverPromise = maybeFetchRedditHoverCard(authorKey, data.authorName || data.author, historyEntry);
 
     const hash = U.hashText(text);
     const dup = U.duplicateSignature(text);
@@ -589,23 +644,20 @@
       log("item", data.author || data.authorName, result.label, Math.round(result.score * 100) + "%");
     }
 
-    if (authorKey && dup.eligible && typeof S.touchCampaign === "function") {
-      const authorHash = U.hashText(site + ":" + authorKey);
-      return S.touchCampaign({
-        key: U.hashText(dup.key),
-        h1: dup.h1,
-        h2: dup.h2,
-        site: site,
-        authorHash: authorHash,
-        threshold: U.NEAR_DUPLICATE_DISTANCE
-      }).then(function (memory) {
-        finishItem(memory);
-      }, function () {
-        finishItem(null);
-      });
-    }
-    finishItem(null);
-    return Promise.resolve();
+    const memoryPromise = (authorKey && dup.eligible && typeof S.touchCampaign === "function")
+      ? S.touchCampaign({
+          key: U.hashText(dup.key),
+          h1: dup.h1,
+          h2: dup.h2,
+          site: site,
+          authorHash: U.hashText(site + ":" + authorKey),
+          threshold: U.NEAR_DUPLICATE_DISTANCE
+        }).then(function (memory) { return memory; }, function () { return null; })
+      : Promise.resolve(null);
+    return Promise.all([memoryPromise, hoverPromise]).then(function (values) {
+      if (values[1]) localHistory = values[1];
+      finishItem(values[0]);
+    });
   }
 
   function makeCallbacks(item, data, result) {
@@ -721,6 +773,7 @@
       previous.detectBots !== next.detectBots ||
       previous.detectImages !== next.detectImages ||
       previous.youtubeOfficialLabels !== next.youtubeOfficialLabels ||
+      previous.redditHoverCard !== next.redditHoverCard ||
       previous.enabled !== next.enabled;
     if (needsRescan) {
       resetPage();

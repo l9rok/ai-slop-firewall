@@ -485,8 +485,14 @@
     const knownSubscribers = m.subscribers != null
       ? Number(m.subscribers)
       : (history && history.subscribers != null ? Number(history.subscribers) : null);
+    const knownPostKarma = m.postKarma != null
+      ? Number(m.postKarma)
+      : (history && history.postKarma != null ? Number(history.postKarma) : null);
+    const knownCommentKarma = m.commentKarma != null
+      ? Number(m.commentKarma)
+      : (history && history.commentKarma != null ? Number(history.commentKarma) : null);
 
-    if (knownVideoCount != null || knownSubscribers != null) available = true;
+    if (knownVideoCount != null || knownSubscribers != null || knownPostKarma != null || knownCommentKarma != null) available = true;
     if (m.verified) {
       trust += 0.2;
       available = true;
@@ -510,6 +516,12 @@
         trust -= 0.15;
         reasons.push({ side: "ai", label: msg("Аккаунт младше 90 дней", "Account younger than 90 days") });
       }
+    }
+    if (knownAgeDays != null && knownAgeDays < 90 && knownPostKarma != null &&
+        knownPostKarma >= 1000 && knownPostKarma >= 5 * Math.max(knownCommentKarma || 0, 1)) {
+      trust -= 0.12;
+      available = true;
+      reasons.push({ side: "ai", label: msg("Молодой аккаунт с высокой кармой постов", "Young account with high post karma") });
     }
     if (m.postsInFeed >= 8) {
       trust -= 0.18;
@@ -601,6 +613,8 @@
       ageDays: knownAgeDays,
       videoCount: knownVideoCount,
       subscribers: knownSubscribers,
+      postKarma: knownPostKarma,
+      commentKarma: knownCommentKarma,
       postAgeDays: m.postAgeDays != null ? Number(m.postAgeDays) : null,
       verified: !!m.verified,
       defaultAvatar: !!m.defaultAvatar,
@@ -1169,7 +1183,7 @@
     }
 
     return {
-      version: "0.4.8",
+      version: "0.4.9",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

@@ -22,6 +22,7 @@
     detectBots: true,
     detectImages: true,
     youtubeOfficialLabels: true,
+    redditHoverCard: true,
     optInSignals: false,
     onboardingDone: false,
     whitelist: []
@@ -533,7 +534,7 @@
       return true;
     }
     if (type === "PING") {
-      sendResponse({ ok: true, version: "0.4.8" });
+      sendResponse({ ok: true, version: "0.4.9" });
       return true;
     }
     return false;

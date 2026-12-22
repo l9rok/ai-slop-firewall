@@ -180,7 +180,7 @@
       ? Number(m.ageDays)
       : (history && history.ageDays != null ? Number(history.ageDays) : null);
     return {
-      version: "0.4.8",
+      version: "0.4.9",
       text: text,
       hash: hash,
       lang: U.detectLang(text),

@@ -380,6 +380,9 @@
     }
     if (account.verified) chips.push(t(entry, "accountVerified"));
     if (showPosts && account.postsInFeed) chips.push(`${t(entry, "accountPosts")}: ${account.postsInFeed}`);
+    if (account.postKarma != null || account.commentKarma != null) {
+      chips.push(`${t(entry, "accountKarma")}: ${account.postKarma != null ? account.postKarma : "—"} / ${account.commentKarma != null ? account.commentKarma : "—"}`);
+    }
     if (account.duplicateText) chips.push(t(entry, "accountDuplicates"));
     if (account.nearDuplicateText) chips.push(t(entry, "accountNearDuplicates"));
     if (account.repeatedText) chips.push(t(entry, "accountRepeats"));
@@ -697,6 +700,8 @@
         ageDays: result.account.ageDays,
         videoCount: result.account.videoCount,
         subscribers: result.account.subscribers,
+        postKarma: result.account.postKarma,
+        commentKarma: result.account.commentKarma,
         postsInFeed: result.account.postsInFeed,
         duplicateText: !!result.account.duplicateText,
         nearDuplicateText: !!result.account.nearDuplicateText,

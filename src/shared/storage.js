@@ -25,6 +25,7 @@
     detectBots: true,
     detectImages: true,
     youtubeOfficialLabels: true,
+    redditHoverCard: true,
     optInSignals: false,
     onboardingDone: false,
     whitelist: []
@@ -392,7 +393,7 @@
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.4.8",
+        version: "0.4.9",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },
