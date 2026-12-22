@@ -27,7 +27,7 @@ AI-Slop Firewall помечает контент в лентах и поиске
 - **Координированные повторы** — одинаковые и почти одинаковые тексты у разных авторов усиливают bot-сигнал; короткие «Согласен» и «спасибо» не считаются копипастой. Локальная память повторов работает между страницами, а попап показывает статистику повторов.
 - **YouTube-каналы-конвейеры** — если открыть страницу канала, расширение запоминает возраст, число видео и подписчиков и ловит высокую скорость загрузок, мало подписчиков относительно видео и частую выдачу роликов канала в ленте.
 - **Явные AI-подписи в YouTube** — «AI-generated», Sora/Veo/Kling/Runway/Midjourney, «сгенерировано нейросетью». Простое упоминание AI-инструмента в обзоре — только слабый сигнал, а название ролика не оценивается.
-- **Официальные AI-метки YouTube** — для превью рядом с экраном расширение запрашивает у YouTube только официальный бейдж «Made with AI» (запрос без cookies, кэш 30 дней для AI и 3 дня для «не AI»); переключатель есть в попапе и настройках.
+- **Официальные AI-метки YouTube** — для превью рядом с экраном расширение запрашивает у YouTube только официальный бейдж «Made with AI» (запрос без cookies, кэш 30 дней для AI и 3 дня для «не AI»); переключатель есть в попапе и настройках. На YouTube метка маленькая и стоит справа от времени публикации, не выходя за карточку превью.
 - **Возраст и карма Reddit-аккаунтов** — через same-origin hover-card запрос с cookies браузера (без лимита на авторов, недельный кэш в локальной истории, отключается в попапе/настройках). Молодой аккаунт с высокой кармой постов получает дополнительный сигнал.
 - **Калибровка по вашему фидбеку** — локальные отметки «Это AI / Это человек» мягко сдвигают порог (±0.04), не меняя модель.
 - **Тепловая карта транскрипта и Copy JSON** — в панели видео показываются самые AI- и human-похожие предложения транскрипта, а вердикт можно скопировать как JSON без исходного текста.
@@ -47,13 +47,13 @@ AI-метка ставится только когда **признаков AI �
 
 ## Скачать
 
-Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.10):
+Готовые сборки — в [GitHub Releases](https://github.com/l9rok/ai-slop-firewall/releases/tag/v0.4.11):
 
 | Браузер | Файл |
 |---|---|
-| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.10/ai-slop-firewall-opera.zip) |
-| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.10/ai-slop-firewall-chrome.zip) |
-| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.10/ai-slop-firewall-firefox.zip) |
+| **Opera / Opera GX** | [ai-slop-firewall-opera.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.11/ai-slop-firewall-opera.zip) |
+| **Chrome / Edge** | [ai-slop-firewall-chrome.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.11/ai-slop-firewall-chrome.zip) |
+| **Firefox** | [ai-slop-firewall-firefox.zip](https://github.com/l9rok/ai-slop-firewall/releases/download/v0.4.11/ai-slop-firewall-firefox.zip) |
 
 Скачать весь код:
 

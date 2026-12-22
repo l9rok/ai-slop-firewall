@@ -30,6 +30,12 @@
       pointer-events: auto !important;
     }
     .aislop-image-badge-host { top: 4px !important; right: 4px !important; }
+    .aislop-inline-badge-host {
+      position: static !important; top: auto !important; right: auto !important;
+      display: inline-flex !important; align-items: center !important;
+      margin-left: 6px !important; vertical-align: middle !important;
+      flex: 0 0 auto !important; max-width: 100% !important;
+    }
     .aislop-blur > *:not(.aislop-badge-host):not(.aislop-placeholder) {
       filter: blur(6px) !important;
       transition: filter .18s ease !important;
@@ -80,6 +86,17 @@
       letter-spacing: .1px; white-space: nowrap;
       transition: transform .12s ease, box-shadow .12s ease;
     }
+    :host([data-aislop-inline="1"]) { display: inline-flex !important; }
+    :host([data-aislop-inline="1"]) .badge {
+      min-height: 15px; padding: 1px 5px; font-size: 9px; gap: 3px;
+      border-width: 1px; box-shadow: none; letter-spacing: 0;
+    }
+    :host([data-aislop-inline="1"]) .dot { width: 4px; height: 4px; }
+    :host([data-aislop-inline="1"]) .badge-score,
+    :host([data-aislop-inline="1"]) .yt-mini,
+    :host([data-aislop-inline="1"]) .bot-mini,
+    :host([data-aislop-inline="1"]) .video-mini,
+    :host([data-aislop-inline="1"]) .peer-mini { display: none; }
     .badge:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(0,0,0,.35); }
     .badge:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     .dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.92); flex: none; }
@@ -812,19 +829,43 @@
     }
   }
 
+  function youtubeInlineTarget(anchor) {
+    if (!anchor) return null;
+    const line = anchor.querySelector("#metadata-line");
+    if (line) {
+      const spans = line.querySelectorAll(".inline-metadata-item");
+      if (spans.length) return { mode: "after", node: spans[spans.length - 1] };
+      const published = line.querySelector("#published-time-text, .published-time-text");
+      if (published) return { mode: "after", node: published };
+      return { mode: "append", node: line };
+    }
+    const published = anchor.querySelector("#published-time-text, .published-time-text");
+    if (published) return { mode: "after", node: published };
+    const info = anchor.querySelector("#info-strings");
+    if (info) return { mode: "append", node: info };
+    return null;
+  }
+
   function mountBadge(anchor, result, data, settings, callbacks) {
     if (!anchor || !result) return null;
     if (badgeByAnchor.has(anchor)) return badgeByAnchor.get(anchor);
     injectPageStyles();
     bindGlobalListeners();
-    ensureRelative(anchor);
     const host = document.createElement("div");
     host.className = "aislop-badge-host";
     host.setAttribute("data-aislop-badge", "1");
     const platform = String((data && data.platform) || "").toLowerCase();
-    if (platform.indexOf("twitter") !== -1) host.style.setProperty("right", "48px", "important");
-    else if (platform.indexOf("reddit") !== -1) host.style.setProperty("right", "44px", "important");
-    else if (platform.indexOf("youtube") !== -1) host.style.setProperty("right", "42px", "important");
+    const isYoutube = platform.indexOf("youtube") !== -1;
+    const inlineTarget = isYoutube ? youtubeInlineTarget(anchor) : null;
+    if (inlineTarget) {
+      host.className = "aislop-badge-host aislop-inline-badge-host";
+      host.setAttribute("data-aislop-inline", "1");
+    } else {
+      ensureRelative(anchor);
+      if (platform.indexOf("twitter") !== -1) host.style.setProperty("right", "48px", "important");
+      else if (platform.indexOf("reddit") !== -1) host.style.setProperty("right", "44px", "important");
+      else if (isYoutube) host.style.setProperty("right", "42px", "important");
+    }
     const entry = {
       type: "post",
       host: host,
@@ -840,7 +881,12 @@
     };
     entry.hiddenByUser = !entry.trusted && (result.label === "ai" || result.label === "bot") && settings && settings.action === "hide";
     createShadow(host, entry);
-    anchor.appendChild(host);
+    if (inlineTarget) {
+      if (inlineTarget.mode === "after") inlineTarget.node.insertAdjacentElement("afterend", host);
+      else inlineTarget.node.appendChild(host);
+    } else {
+      anchor.appendChild(host);
+    }
     badgeByAnchor.set(anchor, host);
     mounted.push(entry);
     render(entry);
