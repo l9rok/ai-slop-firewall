@@ -23,6 +23,7 @@
       video.style.cssText = "display:block;width:320px;height:120px;";
       const title = document.createElement("a");
       title.id = "video-title";
+      title.href = "/watch?v=dQw4w9WgXcQ";
       title.textContent = "AI Revolution 2026";
       video.appendChild(title);
       const desc = document.createElement("div");
@@ -51,6 +52,7 @@
       check("video text", data && data.text.indexOf("AI Revolution") !== -1, data && data.text);
       check("video has video object", !!(data && data.video && data.video.title), data && data.video && data.video.title);
       check("video platform", data && data.platform === "YouTube", data && data.platform);
+      check("video id extracted for label lookup", data && data.videoId === "dQw4w9WgXcQ", data && data.videoId);
       check(
         "analysisText excludes title",
         data && data.analysisText.indexOf("AI Revolution") === -1 && data.analysisText.indexOf("cooking") !== -1,

@@ -24,6 +24,7 @@
     animations: true,
     detectBots: true,
     detectImages: true,
+    youtubeOfficialLabels: true,
     optInSignals: false,
     onboardingDone: false,
     whitelist: []
@@ -226,6 +227,31 @@
     });
   };
 
+  NS.getYoutubeAiLabel = function (videoId, clientVersion) {
+    if (!HAS_CHROME || !videoId) return Promise.resolve(null);
+    return new Promise(function (resolve) {
+      let settled = false;
+      const finish = function (response) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(response && response.ai ? true : false);
+      };
+      const timer = setTimeout(function () { finish(null); }, 5000);
+      try {
+        chrome.runtime.sendMessage({
+          type: "YOUTUBE_AI_LABEL",
+          videoId: videoId,
+          clientVersion: clientVersion || ""
+        }, function (response) {
+          finish(response);
+        });
+      } catch (_) {
+        finish(null);
+      }
+    });
+  };
+
   NS.addFeedback = function (entry) {
     return NS.getSettings().then(function (settings) {
       const feedback = HAS_CHROME ? null : demoGet("feedback", { items: [] });
@@ -354,30 +380,32 @@
   };
 
   NS.exportAll = function () {
-    const base = HAS_CHROME ? chromeGet(["settings", "stats", "feedback", "signals", "campaigns"]) : Promise.resolve({
+    const base = HAS_CHROME ? chromeGet(["settings", "stats", "feedback", "signals", "campaigns", "youtubeAiLabels"]) : Promise.resolve({
       settings: demoGet("settings", DEFAULT_SETTINGS),
       stats: demoGet("stats", DEFAULT_STATS),
       feedback: demoGet("feedback", { items: [] }),
       signals: demoGet("signals", { items: [] }),
-      campaigns: demoGet("campaigns", { version: 1, entries: [] })
+      campaigns: demoGet("campaigns", { version: 1, entries: [] }),
+      youtubeAiLabels: demoGet("youtubeAiLabels", {})
     });
     return base.then(function (data) {
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.4.7",
+        version: "0.4.8",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },
         signals: data.signals || { items: [] },
-        campaigns: data.campaigns || { version: 1, entries: [] }
+        campaigns: data.campaigns || { version: 1, entries: [] },
+        youtubeAiLabels: data.youtubeAiLabels || {}
       };
     });
   };
 
   NS.clearAll = function () {
     const keys = [
-      "settings", "stats", "feedback", "signals", "authorHistory", "campaigns",
+      "settings", "stats", "feedback", "signals", "authorHistory", "campaigns", "youtubeAiLabels",
       "peerIdentity", "peerTrusted", "peerLabels", "peerOutbox", "peerSettings"
     ];
     if (!HAS_CHROME) {

@@ -38,6 +38,9 @@
   let lastUrl = location.href;
   let initialized = false;
   let timersStarted = false;
+  let feedbackShift = 0;
+  let youtubeObserver = null;
+  const ytVideoIds = new WeakMap();
 
   function log() {
     if (!DEBUG) return;
@@ -236,7 +239,7 @@
       bot: { score: 0, label: "unknown", reasons: [] }
     };
     return {
-      version: "0.4.7",
+      version: "0.4.8",
       text: text,
       hash: hash,
       lang: U.detectLang(text),
@@ -284,6 +287,79 @@
 
   function isYoutubeChannelPage() {
     return site === "youtube" && /^\/(?:@|channel\/|c\/)/.test(location.pathname || "");
+  }
+
+  function computeFeedbackShift(items) {
+    const list = Array.isArray(items) ? items : [];
+    let ai = 0;
+    let human = 0;
+    list.forEach(function (item) {
+      if (!item) return;
+      if (item.label === "ai") ai++;
+      else if (item.label === "human") human++;
+    });
+    const total = ai + human;
+    if (total < 3) return 0;
+    const diff = (ai - human) / total;
+    return Math.round(U.clamp(diff * 0.04, -0.04, 0.04) * 1000) / 1000;
+  }
+
+  function refreshFeedbackShift() {
+    if (!S.getFeedback) return Promise.resolve(0);
+    return S.getFeedback().then(function (items) {
+      feedbackShift = computeFeedbackShift(items);
+      log("feedback calibration shift", feedbackShift);
+      return feedbackShift;
+    }).catch(function () { return feedbackShift; });
+  }
+
+  function getYoutubeClientVersion() {
+    const scripts = document.querySelectorAll("script");
+    for (let i = 0; i < scripts.length; i++) {
+      const text = scripts[i].textContent || "";
+      if (text.indexOf("INNERTUBE_CLIENT_VERSION") === -1) continue;
+      const match = text.match(/"INNERTUBE_CLIENT_VERSION":"([\d.]+)"/);
+      if (match) return match[1];
+    }
+    return "2.20261029.01.00";
+  }
+
+  function requestYoutubeOfficialLabel(el) {
+    if (!el || !el.isConnected || !settings || settings.youtubeOfficialLabels === false) return;
+    const videoId = ytVideoIds.get(el);
+    if (!videoId || el.getAttribute("data-aislop-youtube-ai") === "1" || !S.getYoutubeAiLabel) return;
+    S.getYoutubeAiLabel(videoId, getYoutubeClientVersion()).then(function (isAi) {
+      if (!isAi || !el.isConnected) return;
+      el.setAttribute("data-aislop-youtube-ai", "1");
+      if (UI.markOfficialAi) UI.markOfficialAi(el);
+      el.setAttribute("data-aislop-label", "ai");
+      el.setAttribute("data-aislop-score", "99");
+      log("youtube official AI label", videoId);
+    });
+  }
+
+  function observeYoutubeOfficialLabel(el, data) {
+    if (site !== "youtube" || !data || !data.video || !data.videoId) return;
+    if (!settings || settings.youtubeOfficialLabels === false) return;
+    if (el.getAttribute("data-aislop-youtube-ai") === "1") {
+      if (UI.markOfficialAi) UI.markOfficialAi(el);
+      return;
+    }
+    ytVideoIds.set(el, data.videoId);
+    if (typeof IntersectionObserver === "undefined") {
+      requestYoutubeOfficialLabel(el);
+      return;
+    }
+    if (!youtubeObserver) {
+      youtubeObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          youtubeObserver.unobserve(entry.target);
+          requestYoutubeOfficialLabel(entry.target);
+        });
+      }, { rootMargin: "800px 0px" });
+    }
+    youtubeObserver.observe(el);
   }
 
   function processItem(el) {
@@ -414,6 +490,7 @@
           settings.sensitivity || 60,
           settings.detectBots !== false ? "b1" : "b0",
           settings.detectImages !== false ? "i1" : "i0",
+          "c" + feedbackShift,
           metaCacheKey(data.authorMeta)
         ].join("|");
         result = cache.get(cacheKey);
@@ -425,7 +502,7 @@
             authorMeta: data.authorMeta,
             images: settings.detectImages === false ? [] : data.images,
             video: data.video,
-            settings: settings
+            settings: Object.assign({}, settings, { calibrationShift: feedbackShift })
           });
           cache.set(cacheKey, result);
           if (cache.size > 600) {
@@ -439,33 +516,41 @@
         const peerKey = site + ":" + hash;
         const peer = peerLabels[peerKey];
         if (peer) {
-          const peerLabel = peer.label === "ai" ? "ai" : "human";
-          const peerName = peer.peerName || peer.name || "пир";
-          const peerSuppressed = peerLabel === "ai" && result.account && result.account.trust >= 0.60;
-          result.peer = {
-            label: peerLabel,
-            peerName: peerName,
-            ts: peer.ts || null,
-            conflict: result.label !== "unknown" && result.label !== peerLabel,
-            suppressed: peerSuppressed
-          };
-          if (result.label === "unknown" && !peerSuppressed) {
-            result.localLabel = result.label;
-            result.label = peerLabel;
-            result.score = peerLabel === "ai" ? 0.88 : 0.12;
-            result.confidence = 0.88;
-            result.summary = peerLabel === "ai"
-              ? { ru: "AI — метка доверенного пира", en: "AI — trusted peer label" }
-              : { ru: "Человек — метка доверенного пира", en: "Human — trusted peer label" };
-            result.reasons.unshift({
-              kind: "peer",
-              side: peerLabel,
-              weight: 1,
-              label: {
-                ru: "Доверенный пир: " + peerName,
-                en: "Trusted peer: " + peerName
-              }
-            });
+          const consensus = U.peerConsensus(peer);
+          if (consensus.label) {
+            const peerLabel = consensus.label === "ai" ? "ai" : "human";
+            const peerName = peer.peerName || peer.name || "пир";
+            const peerSuppressed = peerLabel === "ai" && result.account && result.account.trust >= 0.60;
+            const peerConflict = !!consensus.conflict || (result.label !== "unknown" && result.label !== peerLabel);
+            result.peer = {
+              label: peerLabel,
+              peerName: peerName,
+              ts: peer.ts || null,
+              conflict: peerConflict,
+              consensusConflict: !!consensus.conflict,
+              votes: consensus.votes,
+              aiWeight: consensus.aiWeight,
+              humanWeight: consensus.humanWeight,
+              suppressed: peerSuppressed
+            };
+            if (result.label === "unknown" && !peerSuppressed && !consensus.conflict) {
+              result.localLabel = result.label;
+              result.label = peerLabel;
+              result.score = peerLabel === "ai" ? 0.88 : 0.12;
+              result.confidence = 0.88;
+              result.summary = peerLabel === "ai"
+                ? { ru: "AI — метка доверенного пира", en: "AI — trusted peer label" }
+                : { ru: "Человек — метка доверенного пира", en: "Human — trusted peer label" };
+              result.reasons.unshift({
+                kind: "peer",
+                side: peerLabel,
+                weight: 1,
+                label: {
+                  ru: "Доверенный пир: " + peerName,
+                  en: "Trusted peer: " + peerName
+                }
+              });
+            }
           }
         }
       }
@@ -483,6 +568,7 @@
           }
         });
       }
+      observeYoutubeOfficialLabel(el, data);
 
       const isBot = result.bot && result.bot.label === "bot";
       const aiImages = (result.images || []).filter(function (img) {
@@ -551,6 +637,7 @@
           authorHistory[historyKey] = entry;
           scheduleAuthorHistorySave();
         }
+        refreshFeedbackShift();
         if (peerSettings.shareFeedback !== false) {
           S.addPeerOutbox({
             fingerprint: result.hash,
@@ -633,6 +720,7 @@
       previous.sensitivity !== next.sensitivity ||
       previous.detectBots !== next.detectBots ||
       previous.detectImages !== next.detectImages ||
+      previous.youtubeOfficialLabels !== next.youtubeOfficialLabels ||
       previous.enabled !== next.enabled;
     if (needsRescan) {
       resetPage();
@@ -671,13 +759,14 @@
   function init() {
     if (initialized) return;
     initialized = true;
-    Promise.all([S.getSettings(), S.getAuthorHistory(), S.getPeerLabels(), S.getPeerSettings()]).then(function (values) {
+    Promise.all([S.getSettings(), S.getAuthorHistory(), S.getPeerLabels(), S.getPeerSettings(), S.getFeedback()]).then(function (values) {
       const loaded = values[0];
       settings = loaded;
       whitelist = Array.isArray(loaded.whitelist) ? loaded.whitelist : [];
       authorHistory = values[1] || {};
       peerLabels = values[2] || {};
       peerSettings = values[3] || { autoApply: true, shareFeedback: true };
+      feedbackShift = computeFeedbackShift(values[4]);
       S.onSettingsChanged(onSettingsChanged);
       S.onPeerChanged(function (nextLabels, nextSettings) {
         peerLabels = nextLabels || {};

@@ -50,6 +50,7 @@
     $("animations").checked = settings.animations !== false;
     $("detectBots").checked = settings.detectBots !== false;
     $("detectImages").checked = settings.detectImages !== false;
+    $("youtubeOfficialLabels").checked = settings.youtubeOfficialLabels !== false;
     $("enabled").checked = !!settings.enabled;
     $("optInSignals").checked = !!settings.optInSignals;
     renderPrivacy();
@@ -69,6 +70,7 @@
       animations: $("animations").checked,
       detectBots: $("detectBots").checked,
       detectImages: $("detectImages").checked,
+      youtubeOfficialLabels: $("youtubeOfficialLabels").checked,
       enabled: $("enabled").checked
     };
   }
@@ -246,7 +248,7 @@
     $("sensitivity").addEventListener("change", function (event) {
       save({ sensitivity: Number(event.target.value) }, t("saved"));
     });
-    ["language", "action", "showConfidence", "showReasons", "showDeep", "showAccountAvatar", "showAccountAge", "showAccountPosts", "animations", "detectBots", "detectImages", "enabled"].forEach(function (id) {
+    ["language", "action", "showConfidence", "showReasons", "showDeep", "showAccountAvatar", "showAccountAge", "showAccountPosts", "animations", "detectBots", "detectImages", "youtubeOfficialLabels", "enabled"].forEach(function (id) {
       $(id).addEventListener("change", function () {
         save(collectGeneral(), t("saved")).then(applyLanguage);
       });

@@ -138,6 +138,7 @@
     $("showAccountPosts").checked = settings.showAccountPosts !== false;
     $("detectBots").checked = settings.detectBots !== false;
     $("detectImages").checked = settings.detectImages !== false;
+    $("youtubeOfficialLabels").checked = settings.youtubeOfficialLabels !== false;
     renderSiteRows();
     renderSiteStatus();
   }
@@ -208,6 +209,9 @@
     });
     $("detectImages").addEventListener("change", function (event) {
       save({ detectImages: event.target.checked });
+    });
+    $("youtubeOfficialLabels").addEventListener("change", function (event) {
+      save({ youtubeOfficialLabels: event.target.checked });
     });
     $("openOptions").addEventListener("click", function () {
       S.openOptions();

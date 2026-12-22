@@ -113,6 +113,42 @@
     return signature;
   };
 
+  // P2P trust: recent signed labels weigh more; old votes fade and expire.
+  NS.peerVoteWeight = function (vote, now) {
+    const ts = Number(vote && vote.ts || 0);
+    if (!ts) return 0;
+    const ageDays = Math.max(0, ((typeof now === "number" ? now : Date.now()) - ts) / 86400000);
+    if (ageDays > 365) return 0;
+    return Math.max(0.25, 1 - ageDays / 180);
+  };
+
+  NS.peerConsensus = function (entry, now) {
+    const e = entry || {};
+    const votes = Array.isArray(e.votes) && e.votes.length
+      ? e.votes
+      : (e.peerId || e.label ? [{ peerId: e.peerId || "legacy", label: e.label, ts: e.ts }] : []);
+    const ts = typeof now === "number" ? now : Date.now();
+    let aiWeight = 0;
+    let humanWeight = 0;
+    votes.forEach(function (vote) {
+      const weight = NS.peerVoteWeight(vote, ts);
+      if (vote && vote.label === "ai") aiWeight += weight;
+      else if (vote && vote.label === "human") humanWeight += weight;
+    });
+    const total = aiWeight + humanWeight;
+    if (!total) return { label: "", conflict: false, aiWeight: 0, humanWeight: 0, votes: 0 };
+    const majority = Math.max(aiWeight, humanWeight);
+    const minority = Math.min(aiWeight, humanWeight);
+    const conflict = minority > 0 && minority / majority >= 0.34;
+    return {
+      label: aiWeight >= humanWeight ? "ai" : "human",
+      conflict: conflict,
+      aiWeight: Math.round(aiWeight * 100) / 100,
+      humanWeight: Math.round(humanWeight * 100) / 100,
+      votes: votes.length
+    };
+  };
+
   NS.detectLang = function (text) {
     const cyr = (text.match(/[\u0400-\u04FF]/g) || []).length;
     const lat = (text.match(/[A-Za-z]/g) || []).length;

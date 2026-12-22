@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>YouTube official label integration</title>
+  <style>
+    body { margin: 0; padding: 20px; background: #0b0f14; color: #e5e7eb; font: 13px system-ui, sans-serif; }
+    ytd-rich-item-renderer { display: block; width: 320px; min-height: 120px; }
+  </style>
+</head>
+<body>
+  <div id="status">running</div>
+  <ytd-rich-item-renderer id="v1">
+    <a id="video-title" href="/watch?v=aaaaaaaaaaa">Calm cooking video</a>
+    <div id="description-text">A calm cooking video with a human host.</div>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='180'%3E%3C/svg%3E" width="320" height="180" alt="">
+  </ytd-rich-item-renderer>
+
+  <script>
+    const SETTINGS = {
+      enabled: true,
+      language: "ru",
+      sites: { x: true, reddit: true, youtube: true, google: true, vk: true, demo: true },
+      sensitivity: 60,
+      action: "label",
+      showConfidence: true,
+      showReasons: true,
+      showDeep: true,
+      showAccountAvatar: true,
+      showAccountAge: true,
+      showAccountPosts: true,
+      animations: true,
+      detectBots: true,
+      detectImages: true,
+      youtubeOfficialLabels: true,
+      optInSignals: false,
+      onboardingDone: true,
+      whitelist: []
+    };
+    const noop = function () {};
+    let labelCalls = 0;
+    const store = {
+      settings: SETTINGS,
+      stats: { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, images: 0, duplicates: 0, bySite: {} },
+      authorHistory: {},
+      peerLabels: {},
+      peerSettings: { autoApply: false, shareFeedback: false },
+      feedback: { items: [] }
+    };
+    window.chrome = {
+      storage: {
+        local: {
+          get: function (keys, cb) { if (cb) cb(store); },
+          set: function (values, cb) { if (cb) cb(); },
+          remove: function (keys, cb) { if (cb) cb(); }
+        },
+        onChanged: { addListener: noop }
+      },
+      runtime: {
+        sendMessage: function (message, cb) {
+          if (!cb) return;
+          if (message && message.type === "YOUTUBE_AI_LABEL") {
+            labelCalls++;
+            cb({ ok: true, ai: true, cached: false });
+            return;
+          }
+          if (message && message.type === "CAMPAIGN_TOUCH") {
+            cb({ ok: true, campaign: null });
+            return;
+          }
+          cb({ ok: true });
+        },
+        openOptionsPage: noop,
+        getURL: function (p) { return p; }
+      },
+      tabs: { create: noop, query: function (q, cb) { if (cb) cb([]); } }
+    };
+  </script>
+
+  <script src="../src/shared/lexicon.js"></script>
+  <script src="../src/shared/model.js"></script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/i18n.js"></script>
+  <script src="../src/shared/features.js"></script>
+  <script src="../src/shared/detector.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/shared/ui.js"></script>
+  <script src="../src/content/adapters.js"></script>
+  <script>
+    globalThis.AISlopAdapters.detectSite = function () { return { key: "youtube", name: "YouTube" }; };
+  </script>
+  <script src="../src/content/content.js"></script>
+  <script>
+    (function () {
+      let tries = 0;
+      const timer = setInterval(function () {
+        tries++;
+        const item = document.getElementById("v1");
+        const host = item.querySelector(".aislop-badge-host");
+        const badge = host && host.shadowRoot && host.shadowRoot.querySelector(".badge");
+        const official = item.getAttribute("data-aislop-youtube-ai") === "1";
+        const label = item.getAttribute("data-aislop-label");
+        const badgeText = badge ? badge.textContent : "";
+        if ((official && label === "ai" && badgeText.indexOf("YouTube") !== -1) || tries > 60) {
+          clearInterval(timer);
+          const pass = official && label === "ai" && badgeText.indexOf("YouTube") !== -1 && labelCalls >= 1;
+          document.body.setAttribute("data-status", pass ? "PASS" : "FAIL");
+          document.body.setAttribute("data-official", String(official));
+          document.body.setAttribute("data-label", String(label));
+          document.body.setAttribute("data-calls", String(labelCalls));
+          document.body.setAttribute("data-badge", badgeText);
+          document.getElementById("status").textContent = pass ? "PASS" : "FAIL: official=" + official + " label=" + label + " calls=" + labelCalls + " badge=" + badgeText;
+        }
+      }, 100);
+    })();
+  </script>
+</body>
+</html>

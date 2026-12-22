@@ -390,6 +390,18 @@
       const titleVideoLabel = titleOnly.video && titleOnly.video.analysis && titleOnly.video.analysis.label;
       add("Video title with AI words does not make video AI", "true", String(titleVideoLabel !== "ai"), titleOnly.video.analysis.score, "label=" + titleVideoLabel + " reasons=" + titleOnly.video.analysis.reasons.map(function (r) { return r.label.en; }).join(" | "));
 
+      const calThresholds = D.thresholds({ sensitivity: 60, calibrationShift: 0.04 });
+      add("Feedback calibration lowers AI threshold", "0.61", String(Math.round(calThresholds.ai * 100) / 100), null, "shift=" + calThresholds.calibrationShift);
+      const calNeg = D.thresholds({ sensitivity: 60, calibrationShift: -0.04 });
+      add("Negative feedback calibration raises AI threshold", "0.69", String(Math.round(calNeg.ai * 100) / 100), null, "shift=" + calNeg.calibrationShift);
+
+      const transcriptVideo = D.analyzeVideo({
+        description: "",
+        transcript: "In today's fast-paced world, it is important to note that artificial intelligence is a comprehensive game-changer. Moreover, it is crucial to leverage cutting-edge solutions and delve into the landscape of innovation. lol idk man, i tried that workflow thing last week and it broke on the first step, spent two hours fixing bullshit and then did it by hand tbh.",
+        channel: "Neutral Lab"
+      }, "");
+      add("Video transcript gets sentence highlights", "true", String(transcriptVideo.highlights && transcriptVideo.highlights.length >= 1), transcriptVideo.score, "highlights=" + (transcriptVideo.highlights || []).map(function (h) { return h.side + ":" + Math.round(h.score * 100); }).join(","));
+
       const passed = results.filter(Boolean).length;
       const summary = document.getElementById("summary");
       summary.textContent = "PASS " + passed + " / " + results.length;

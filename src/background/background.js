@@ -21,6 +21,7 @@
     animations: true,
     detectBots: true,
     detectImages: true,
+    youtubeOfficialLabels: true,
     optInSignals: false,
     onboardingDone: false,
     whitelist: []
@@ -44,6 +45,27 @@
   let campaignLoad = null;
   let campaignSaveTimer = null;
   let campaignQueue = Promise.resolve();
+
+  const YT_LABELS_KEY = "youtubeAiLabels";
+  const YT_POS_TTL = 30 * 24 * 60 * 60 * 1000;
+  const YT_NEG_TTL = 3 * 24 * 60 * 60 * 1000;
+  const YT_FAILURE_TTL = 60 * 1000;
+  const YT_RATE_PAUSE = 30 * 1000;
+  const YT_MAX_CONCURRENT = 4;
+  const YT_MAX_ENTRIES = 5000;
+  const YT_FIELD_MASK = [
+    "contents.twoColumnWatchNextResults.results.results.contents.videoPrimaryInfoRenderer.badges.metadataBadgeRenderer(label,accessibilityData)",
+    "engagementPanels.engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer.items.howThisWasMadeSectionViewModel(bodyHeader,bodyText.content)"
+  ].join(",");
+  let ytLabels = null;
+  let ytLabelsLoad = null;
+  let ytSaveTimer = null;
+  let ytActive = 0;
+  let ytPausedUntil = 0;
+  let ytPumpTimer = null;
+  const ytQueue = [];
+  const ytPending = new Map();
+  const ytFailures = new Map();
 
   function mergeSettings(stored) {
     const out = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
@@ -157,16 +179,197 @@
     return next;
   }
 
+  function ytEntryFresh(entry, now) {
+    if (!entry || typeof entry.t !== "number") return false;
+    const ttl = entry.ai ? YT_POS_TTL : YT_NEG_TTL;
+    return now - entry.t < ttl;
+  }
+
+  function getYtLabels() {
+    if (ytLabels) return Promise.resolve(ytLabels);
+    if (!ytLabelsLoad) {
+      ytLabelsLoad = new Promise(function (resolve) {
+        chrome.storage.local.get(YT_LABELS_KEY, function (result) {
+          const raw = result && result[YT_LABELS_KEY];
+          const out = {};
+          const now = Date.now();
+          if (raw && typeof raw === "object") {
+            Object.keys(raw).forEach(function (id) {
+              const entry = raw[id];
+              if (ytEntryFresh(entry, now)) out[id] = { ai: !!entry.ai, t: Number(entry.t) };
+            });
+          }
+          ytLabels = out;
+          resolve(ytLabels);
+        });
+      });
+    }
+    return ytLabelsLoad;
+  }
+
+  function trimYtLabels(cache) {
+    const keys = Object.keys(cache);
+    if (keys.length <= YT_MAX_ENTRIES) return;
+    keys.sort(function (a, b) { return (cache[b].t || 0) - (cache[a].t || 0); });
+    keys.slice(YT_MAX_ENTRIES).forEach(function (key) { delete cache[key]; });
+  }
+
+  function flushYtLabels() {
+    if (ytSaveTimer) {
+      clearTimeout(ytSaveTimer);
+      ytSaveTimer = null;
+    }
+    if (!ytLabels) return;
+    try {
+      chrome.storage.local.set({ youtubeAiLabels: ytLabels }, function () {});
+    } catch (_) {}
+  }
+
+  function scheduleYtSave() {
+    if (ytSaveTimer) return;
+    ytSaveTimer = setTimeout(function () {
+      ytSaveTimer = null;
+      flushYtLabels();
+    }, 600);
+  }
+
+  function isYoutubeLabeledAi(data) {
+    const primary = data && data.contents && data.contents.twoColumnWatchNextResults &&
+      data.contents.twoColumnWatchNextResults.results && data.contents.twoColumnWatchNextResults.results.results &&
+      data.contents.twoColumnWatchNextResults.results.results.contents;
+    for (let i = 0; i < (primary || []).length; i++) {
+      const renderer = primary[i] && primary[i].videoPrimaryInfoRenderer;
+      const badges = (renderer && renderer.badges) || [];
+      for (let j = 0; j < badges.length; j++) {
+        const badge = badges[j] && badges[j].metadataBadgeRenderer;
+        if (!badge) continue;
+        if (badge.label === "AI") return true;
+        if (/made with ai/i.test(String(badge.accessibilityData && badge.accessibilityData.label || ""))) return true;
+      }
+    }
+    const panels = (data && data.engagementPanels) || [];
+    for (let i = 0; i < panels.length; i++) {
+      const items = panels[i] && panels[i].engagementPanelSectionListRenderer &&
+        panels[i].engagementPanelSectionListRenderer.content &&
+        panels[i].engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer &&
+        panels[i].engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer.items;
+      for (let j = 0; j < (items || []).length; j++) {
+        const how = items[j] && items[j].howThisWasMadeSectionViewModel;
+        if (!how) continue;
+        const header = String(how.bodyHeader && how.bodyHeader.content || "");
+        const body = String(how.bodyText && how.bodyText.content || "");
+        if (/made with ai|altered or synthetic/i.test(header)) return true;
+        if (/altered or (fully )?generated|digitally generated|synthetic/i.test(body)) return true;
+      }
+    }
+    return false;
+  }
+
+  async function fetchYoutubeAiLabel(videoId, clientVersion) {
+    const res = await fetch("https://www.youtube.com/youtubei/v1/next?prettyPrint=false", {
+      method: "POST",
+      credentials: "omit",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-FieldMask": YT_FIELD_MASK
+      },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: "WEB",
+            clientVersion: String(clientVersion || "2.20261029.01.00"),
+            hl: "en",
+            gl: "US"
+          }
+        },
+        videoId: videoId
+      })
+    });
+    if (res.status === 429) {
+      const err = new Error("rate limited");
+      err.rateLimited = true;
+      throw err;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return isYoutubeLabeledAi(await res.json());
+  }
+
+  function pumpYtQueue() {
+    const now = Date.now();
+    if (now < ytPausedUntil) {
+      if (!ytPumpTimer) {
+        ytPumpTimer = setTimeout(function () {
+          ytPumpTimer = null;
+          pumpYtQueue();
+        }, ytPausedUntil - now);
+      }
+      return;
+    }
+    while (ytActive < YT_MAX_CONCURRENT && ytQueue.length) {
+      const job = ytQueue.shift();
+      ytActive++;
+      fetchYoutubeAiLabel(job.videoId, job.clientVersion).then(function (ai) {
+        job.resolve(ai);
+      }, function (err) {
+        if (err && err.rateLimited) ytPausedUntil = Date.now() + YT_RATE_PAUSE;
+        job.resolve(null);
+      }).then(function () {
+        ytActive--;
+        pumpYtQueue();
+      });
+    }
+  }
+
+  function lookupYoutubeAiLabel(videoId, clientVersion) {
+    const id = String(videoId || "").trim();
+    if (!/^[\w-]{11}$/.test(id)) return Promise.resolve({ ok: false, ai: false, cached: false });
+    return getYtLabels().then(function (cache) {
+      const now = Date.now();
+      const entry = cache[id];
+      if (ytEntryFresh(entry, now)) return { ok: true, ai: !!entry.ai, cached: true };
+      if (now - (ytFailures.get(id) || 0) < YT_FAILURE_TTL) return { ok: false, ai: false, cached: false };
+      if (ytPending.has(id)) return ytPending.get(id);
+      const promise = new Promise(function (resolve) {
+        ytQueue.push({ videoId: id, clientVersion: clientVersion, resolve: resolve });
+        pumpYtQueue();
+      }).then(function (ai) {
+        ytPending.delete(id);
+        if (ai === null) {
+          ytFailures.set(id, Date.now());
+          return { ok: false, ai: false, cached: false };
+        }
+        cache[id] = { ai: !!ai, t: Date.now() };
+        trimYtLabels(cache);
+        scheduleYtSave();
+        return { ok: true, ai: !!ai, cached: false };
+      }, function () {
+        ytPending.delete(id);
+        ytFailures.set(id, Date.now());
+        return { ok: false, ai: false, cached: false };
+      });
+      ytPending.set(id, promise);
+      return promise;
+    });
+  }
+
   if (chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(function (changes, area) {
-      if (area !== "local" || !changes.campaigns) return;
-      if (!changes.campaigns.newValue) {
+      if (area !== "local") return;
+      if (changes.campaigns && !changes.campaigns.newValue) {
         if (campaignSaveTimer) {
           clearTimeout(campaignSaveTimer);
           campaignSaveTimer = null;
         }
         campaignStore = globalThis.AISlopCampaigns.normalize(null);
         campaignLoad = Promise.resolve(campaignStore);
+      }
+      if (changes.youtubeAiLabels && !changes.youtubeAiLabels.newValue) {
+        if (ytSaveTimer) {
+          clearTimeout(ytSaveTimer);
+          ytSaveTimer = null;
+        }
+        ytLabels = {};
+        ytLabelsLoad = Promise.resolve(ytLabels);
       }
     });
   }
@@ -244,6 +447,14 @@
       });
       return true;
     }
+    if (type === "YOUTUBE_AI_LABEL") {
+      lookupYoutubeAiLabel(message.videoId, message.clientVersion).then(function (result) {
+        sendResponse(result || { ok: false, ai: false, cached: false });
+      }).catch(function () {
+        sendResponse({ ok: false, ai: false, cached: false });
+      });
+      return true;
+    }
     if (type === "TAB_STATS") {
       if (sender.tab && sender.tab.id != null) setTabBadge(sender.tab.id, message.ai || 0, message.scanned || 0);
       sendResponse({ ok: true });
@@ -298,25 +509,31 @@
       return true;
     }
     if (type === "EXPORT_DATA") {
-      chrome.storage.local.get(["settings", "stats", "feedback", "signals", "campaigns"], function (data) {
+      chrome.storage.local.get(["settings", "stats", "feedback", "signals", "campaigns", "youtubeAiLabels"], function (data) {
         sendResponse({ data: data || {} });
       });
       return true;
     }
     if (type === "CLEAR_DATA") {
-      chrome.storage.local.remove(["settings", "stats", "feedback", "signals", "campaigns"], function () {
+      chrome.storage.local.remove(["settings", "stats", "feedback", "signals", "campaigns", "youtubeAiLabels"], function () {
         campaignStore = globalThis.AISlopCampaigns.normalize(null);
         campaignLoad = Promise.resolve(campaignStore);
         if (campaignSaveTimer) {
           clearTimeout(campaignSaveTimer);
           campaignSaveTimer = null;
         }
+        if (ytSaveTimer) {
+          clearTimeout(ytSaveTimer);
+          ytSaveTimer = null;
+        }
+        ytLabels = {};
+        ytLabelsLoad = Promise.resolve(ytLabels);
         sendResponse({ ok: true });
       });
       return true;
     }
     if (type === "PING") {
-      sendResponse({ ok: true, version: "0.4.7" });
+      sendResponse({ ok: true, version: "0.4.8" });
       return true;
     }
     return false;
@@ -337,6 +554,7 @@
   if (chrome.runtime && chrome.runtime.onSuspend) {
     chrome.runtime.onSuspend.addListener(function () {
       flushCampaigns();
+      flushYtLabels();
     });
   }
 })();

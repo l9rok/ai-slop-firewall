@@ -131,6 +131,37 @@
         await S.clearAll();
         const afterClear = await S.touchCampaign(payloadFor(text, "carol"));
         check("clearAll resets campaign memory", afterClear && !afterClear.exact && !afterClear.near, JSON.stringify(afterClear));
+
+        const originalFetch = window.fetch;
+        let fetchCalls = 0;
+        window.fetch = async function (url, options) {
+          fetchCalls++;
+          if (String(url).indexOf("/youtubei/v1/next") === -1) throw new Error("unexpected url");
+          const body = JSON.parse(options.body);
+          if (body.videoId === "aaaaaaaaaaa") {
+            return { ok: true, status: 200, json: async function () { return { contents: { twoColumnWatchNextResults: { results: { results: { contents: [{ videoPrimaryInfoRenderer: { badges: [{ metadataBadgeRenderer: { label: "AI", accessibilityData: { label: "Content was made with AI" } } }] } }] } } } } }; } };
+          }
+          if (body.videoId === "bbbbbbbbbbb") {
+            return { ok: true, status: 200, json: async function () { return { engagementPanels: [{ engagementPanelSectionListRenderer: { content: { structuredDescriptionContentRenderer: { items: [{ howThisWasMadeSectionViewModel: { bodyHeader: { content: "Made with AI" }, bodyText: { content: "Altered or synthetic" } } }] } } } }] }; } };
+          }
+          return { ok: true, status: 200, json: async function () { return {}; } };
+        };
+        function ask(message) {
+          return new Promise(function (resolve) {
+            chrome.runtime.sendMessage(message, function (response) { resolve(response); });
+          });
+        }
+        const ytAi1 = await ask({ type: "YOUTUBE_AI_LABEL", videoId: "aaaaaaaaaaa", clientVersion: "1.0" });
+        check("YouTube AI badge lookup", ytAi1 && ytAi1.ai === true && ytAi1.cached === false, JSON.stringify(ytAi1));
+        const ytAi1c = await ask({ type: "YOUTUBE_AI_LABEL", videoId: "aaaaaaaaaaa", clientVersion: "1.0" });
+        check("YouTube AI label is cached", ytAi1c && ytAi1c.ai === true && ytAi1c.cached === true && fetchCalls === 1, JSON.stringify({ response: ytAi1c, fetchCalls: fetchCalls }));
+        const ytAi2 = await ask({ type: "YOUTUBE_AI_LABEL", videoId: "bbbbbbbbbbb", clientVersion: "1.0" });
+        check("YouTube Made with AI section lookup", ytAi2 && ytAi2.ai === true, JSON.stringify(ytAi2));
+        const ytNeg = await ask({ type: "YOUTUBE_AI_LABEL", videoId: "ccccccccccc", clientVersion: "1.0" });
+        check("YouTube non-AI label lookup", ytNeg && ytNeg.ok === true && ytNeg.ai === false, JSON.stringify(ytNeg));
+        const ytBad = await ask({ type: "YOUTUBE_AI_LABEL", videoId: "bad", clientVersion: "1.0" });
+        check("YouTube invalid video id skipped", ytBad && ytBad.ok === false, JSON.stringify(ytBad));
+        window.fetch = originalFetch;
       } catch (err) {
         check("background test threw", false, String(err && err.stack ? err.stack : err));
       }

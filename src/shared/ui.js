@@ -92,6 +92,10 @@
       border: 1px solid rgba(255,255,255,.45); border-radius: 999px;
       padding: 1px 4px; font-size: 9px; font-weight: 600; background: rgba(0,0,0,.18);
     }
+    .yt-mini {
+      border: 1px solid rgba(255,255,255,.5); border-radius: 999px;
+      padding: 1px 4px; font-size: 9px; font-weight: 700; background: rgba(0,0,0,.22);
+    }
     .peer-mini {
       border: 1px solid rgba(147,197,253,.55); border-radius: 999px;
       padding: 1px 4px; font-size: 9px; font-weight: 600; color: #dbeafe; background: rgba(37,99,235,.25);
@@ -456,10 +460,15 @@
 
     const videoAnalysis = showReasons && result.video && result.video.analysis;
     const videoHasReasons = !!(videoAnalysis && videoAnalysis.reasons && videoAnalysis.reasons.length);
-    const videoHtml = videoAnalysis && (videoAnalysis.label === "ai" || videoHasReasons)
+    const videoHighlights = (videoAnalysis && Array.isArray(videoAnalysis.highlights)) ? videoAnalysis.highlights : [];
+    const videoHighlightsHtml = videoHighlights.map(function (item) {
+      const label = item.side === "ai" ? t(entry, "topAiSentence") : t(entry, "topHumanSentence");
+      return `<div class="sent"><span class="sent-label">${U.escapeHtml(label)}</span><span class="sent-text">${U.escapeHtml(item.text || "")}</span></div>`;
+    }).join("");
+    const videoHtml = videoAnalysis && (videoAnalysis.label === "ai" || videoHasReasons || videoHighlights.length)
       ? `<div class="section"><div class="section-title">${U.escapeHtml(t(entry, "videoSignals"))}</div>${videoAnalysis.suppressed
           ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSuppressed"))}</div>`
-          : `${videoAnalysis.label !== "ai" ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSignalsPartial"))}</div>` : ""}<ul class="reasons">${reasonList(videoAnalysis.reasons, videoAnalysis.label === "ai" ? "ai" : "unknown", lang)}</ul>`}<div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
+          : `${videoAnalysis.label !== "ai" ? `<div class="muted" style="font-size:10.5px">${U.escapeHtml(t(entry, "videoSignalsPartial"))}</div>` : ""}<ul class="reasons">${reasonList(videoAnalysis.reasons, videoAnalysis.label === "ai" ? "ai" : "unknown", lang)}</ul>${videoHighlightsHtml}`}<div class="muted" style="font-size:10px;margin-top:3px">${U.escapeHtml(t(entry, "videoMetaNote"))}</div></div>`
       : "";
 
     const noReasons = showReasons && (!aiReasons.length && !humanReasons.length)
@@ -532,6 +541,7 @@
           ${entry.data && entry.data.author ? `<button class="btn" data-action="whitelist">${U.escapeHtml(entry.trusted ? t(entry, "whitelistRemove") : t(entry, "whitelistAdd"))}</button>` : ""}
           <button class="btn" data-action="toggle-hide">${U.escapeHtml(hideLabel)}</button>
           ${result.label === "ai" && entry.result.images && entry.result.images.length ? `<button class="btn" data-action="hide-images">${U.escapeHtml(t(entry, "hideImage"))}</button>` : ""}
+          <button class="btn" data-action="copy-json">${U.escapeHtml(t(entry, "copyJson"))}</button>
         </div>
         <div class="footer">
           <span>${U.escapeHtml(t(entry, "privacyNote"))}</span>
@@ -558,10 +568,12 @@
     const peerMini = result.peer && !entry.trusted
       ? `<span class="peer-mini">${U.escapeHtml(I.t("peerMini", lang))} ${U.escapeHtml(result.peer.label === "ai" ? "AI" : "H")}</span>`
       : "";
+    const officialMini = result.officialAi ? `<span class="yt-mini">YouTube</span>` : "";
     return `<button class="badge" data-action="toggle" aria-expanded="${entry.open ? "true" : "false"}" aria-label="${U.escapeHtml(label + (showScore ? " " + Math.round(score * 100) + "%" : ""))}" style="background:${color}">
       <span class="dot"></span>
       <span>${U.escapeHtml(label)}</span>
       ${showScore ? `<span class="badge-score">${Math.round(score * 100)}%</span>` : ""}
+      ${officialMini}
       ${botMini}
       ${videoMini}
       ${peerMini}
@@ -629,10 +641,95 @@
     window.addEventListener("resize", closeAll, { passive: true });
   }
 
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function legacyCopy(text) {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function reportFor(entry) {
+    const result = entry.result || {};
+    const data = entry.data || {};
+    function labels(list) {
+      return (list || []).map(function (reason) {
+        return {
+          side: reason && reason.side || "",
+          kind: reason && reason.kind || "",
+          label: reason && reason.label ? (reason.label.en || reason.label.ru || "") : ""
+        };
+      });
+    }
+    return {
+      app: "AI-Slop Firewall",
+      version: result.version || "",
+      exportedAt: new Date().toISOString(),
+      site: data.platform || "",
+      id: data.id || "",
+      author: data.author || data.authorName || "",
+      label: result.label || "unknown",
+      score: Number((Number(result.score) || 0).toFixed(3)),
+      confidence: Number((Number(result.confidence) || 0).toFixed(3)),
+      officialAi: !!result.officialAi,
+      summary: result.summary || null,
+      evidence: result.evidence || null,
+      thresholds: result.thresholds || null,
+      reasons: labels(result.reasons),
+      account: result.account ? {
+        trust: result.account.trust,
+        label: result.account.label,
+        ageDays: result.account.ageDays,
+        videoCount: result.account.videoCount,
+        subscribers: result.account.subscribers,
+        postsInFeed: result.account.postsInFeed,
+        duplicateText: !!result.account.duplicateText,
+        nearDuplicateText: !!result.account.nearDuplicateText,
+        repeatedText: !!result.account.repeatedText,
+        reasons: labels(result.account.reasons)
+      } : null,
+      bot: result.bot ? { label: result.bot.label, score: result.bot.score, reasons: labels(result.bot.reasons) } : null,
+      video: result.video && result.video.analysis ? {
+        label: result.video.analysis.label,
+        score: result.video.analysis.score,
+        reasons: labels(result.video.analysis.reasons),
+        highlights: result.video.analysis.highlights || []
+      } : null,
+      peer: result.peer || null
+    };
+  }
+
   function handleAction(entry, action, event) {
     if (!action) return;
     event.preventDefault();
     event.stopPropagation();
+    if (action === "copy-json") {
+      const button = event.target;
+      copyText(JSON.stringify(reportFor(entry), null, 2)).then(function (ok) {
+        if (!ok || !button) return;
+        const old = button.textContent;
+        button.textContent = t(entry, "copied");
+        setTimeout(function () {
+          if (button.isConnected) button.textContent = old;
+        }, 1500);
+      });
+      return;
+    }
     if (action === "toggle") {
       entry.open = !entry.open;
       updatePanel(entry);
@@ -746,6 +843,49 @@
     return host;
   }
 
+  function markOfficialAi(anchor) {
+    if (!anchor) return false;
+    let entry = null;
+    for (let i = 0; i < mounted.length; i++) {
+      const item = mounted[i];
+      if (item && (item.anchor === anchor || (item.host && item.host.parentElement === anchor))) {
+        entry = item;
+        break;
+      }
+    }
+    if (!entry) return false;
+    if (entry.result.officialAi) return true;
+    entry.result.officialAi = true;
+    entry.result.label = "ai";
+    entry.result.score = Math.max(Number(entry.result.score) || 0, 0.99);
+    entry.result.confidence = 0.99;
+    entry.result.summary = {
+      ru: "YouTube официально пометил видео как сделанное с AI",
+      en: "YouTube officially labels this video as made with AI"
+    };
+    entry.result.reasons = (entry.result.reasons || []).filter(function (reason) {
+      return reason && reason.kind !== "youtube-official";
+    });
+    entry.result.reasons.unshift({
+      kind: "youtube-official",
+      side: "ai",
+      weight: 1,
+      label: {
+        ru: "YouTube официально пометил видео как сделанное с AI",
+        en: "YouTube officially labels this video as made with AI"
+      }
+    });
+    if (entry.result.evidence) {
+      entry.result.evidence.ai = Math.max(Number(entry.result.evidence.ai) || 0, 3);
+    } else {
+      entry.result.evidence = { ai: 3, human: 0, conflict: false };
+    }
+    entry.trusted = false;
+    render(entry);
+    applyAction(anchor, entry.result, entry.settings);
+    return true;
+  }
+
   function mountImageBadge(img, analysis, settings, callbacks) {
     if (!img || !analysis || analysis.label !== "ai") return null;
     if (imageBadgeByImage.has(img)) return imageBadgeByImage.get(img);
@@ -828,6 +968,7 @@
 
   NS.injectPageStyles = injectPageStyles;
   NS.mountBadge = mountBadge;
+  NS.markOfficialAi = markOfficialAi;
   NS.mountImageBadge = mountImageBadge;
   NS.applyAction = applyAction;
   NS.updateAll = updateAll;

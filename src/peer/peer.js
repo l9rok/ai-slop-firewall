@@ -196,13 +196,35 @@
     }
     labels = await S.getPeerLabels();
     valid.forEach(function (item) {
-      labels[item.site + ":" + item.fingerprint] = {
-        label: item.label === "ai" ? "ai" : "human",
-        score: item.score,
+      const key = item.site + ":" + item.fingerprint;
+      const existing = labels[key] || null;
+      let votes = existing && Array.isArray(existing.votes) ? existing.votes.slice() : [];
+      if (!votes.length && existing && existing.peerId && existing.label) {
+        votes = [{ peerId: existing.peerId, peerName: existing.peerName, label: existing.label, score: existing.score, ts: existing.ts, author: existing.author || "" }];
+      }
+      const vote = {
         peerId: peer.id,
         peerName: peer.name || peer.id,
+        label: item.label === "ai" ? "ai" : "human",
+        score: item.score,
         ts: item.ts,
         author: item.author || ""
+      };
+      const index = votes.findIndex(function (v) { return v.peerId === peer.id; });
+      if (index >= 0) votes[index] = vote;
+      else votes.push(vote);
+      const consensus = U.peerConsensus({ votes: votes });
+      labels[key] = {
+        label: consensus.label || vote.label,
+        score: item.score,
+        peerId: vote.peerId,
+        peerName: vote.peerName,
+        ts: votes.reduce(function (max, v) { return Math.max(max, Number(v.ts) || 0); }, 0),
+        author: vote.author || "",
+        votes: votes,
+        conflict: consensus.conflict,
+        aiWeight: consensus.aiWeight,
+        humanWeight: consensus.humanWeight
       };
     });
     await S.savePeerLabels(labels);

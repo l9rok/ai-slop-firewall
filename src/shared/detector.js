@@ -128,8 +128,9 @@
 
   function thresholds(settings) {
     const sensitivity = U.clamp(Number(settings && settings.sensitivity != null ? settings.sensitivity : 60), 0, 100) / 100;
-    const ai = 0.80 - 0.25 * sensitivity;
-    return { ai: ai, human: 1 - ai, sensitivity: sensitivity };
+    const shift = U.clamp(Number(settings && settings.calibrationShift || 0), -0.05, 0.05);
+    const ai = U.clamp(0.80 - 0.25 * sensitivity - shift, 0.05, 0.95);
+    return { ai: ai, human: 1 - ai, sensitivity: sensitivity, calibrationShift: shift };
   }
 
   function labelForScore(score, thresholdsValue) {
@@ -869,11 +870,27 @@
       if (account.trust >= 0.60) score -= 0.15;
     }
 
+    let highlights = [];
+    if (textForModel.length >= 60) {
+      const sentences = F.splitSentences(textForModel).map(function (s) { return s.trim(); })
+        .filter(function (s) { return F.getWords(s).length >= 4; }).slice(0, 20);
+      if (sentences.length >= 2) {
+        const scored = sentences.map(function (s) {
+          return { text: U.truncate(s, 180), score: metaProbability(baseProbabilities(s)) };
+        });
+        scored.sort(function (a, b) { return b.score - a.score; });
+        if (scored[0]) highlights.push({ side: "ai", text: scored[0].text, score: scored[0].score });
+        const topHuman = scored[scored.length - 1];
+        if (topHuman && topHuman !== scored[0]) highlights.push({ side: "human", text: topHuman.text, score: topHuman.score });
+      }
+    }
+
     score = U.clamp(score, 0, 1);
     return {
       score: score,
       label: score >= 0.55 ? "ai" : "unknown",
       reasons: priorityReasons.concat(reasons).slice(0, 5),
+      highlights: highlights,
       disclosure: disclosureHit
     };
   }
@@ -1152,7 +1169,7 @@
     }
 
     return {
-      version: "0.4.7",
+      version: "0.4.8",
       text: displayText,
       hash: U.hashText(displayText || text),
       lang: lang,

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Google search AI slop check</title>
+  <style>
+    body { margin: 0; padding: 20px; background: #0b0f14; color: #e5e7eb; font: 13px system-ui, sans-serif; }
+    .MjjYud { display: block; width: 640px; min-height: 90px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div id="status">running</div>
+  <div id="results">
+    <div class="MjjYud" id="g-ai">
+      <a href="https://example.com/ai-guide"><h3>AI workflow guide 2026</h3></a>
+      <div class="VwiC3b">In today's fast-paced world, it's important to note that artificial intelligence is a comprehensive game-changer. Moreover, it's crucial to leverage cutting-edge solutions and delve into the landscape of innovation. In conclusion, unlock your potential and foster a culture of seamless productivity.</div>
+    </div>
+    <div class="MjjYud" id="g-human">
+      <a href="https://example.org/notes"><h3>My messy notes after two hours of debugging</h3></a>
+      <div class="VwiC3b">lol idk man, i tried that AI workflow thing last week and it broke on the first step. spent like 2 hours fixing some bullshit, then just did it by hand in 15 min. gonna stick to my messy notes tbh.</div>
+    </div>
+  </div>
+
+  <script>
+    const SETTINGS = {
+      enabled: true,
+      language: "ru",
+      sites: { x: true, reddit: true, youtube: true, google: true, vk: true, demo: true },
+      sensitivity: 60,
+      action: "label",
+      showConfidence: true,
+      showReasons: true,
+      showDeep: true,
+      showAccountAvatar: true,
+      showAccountAge: true,
+      showAccountPosts: true,
+      animations: true,
+      detectBots: true,
+      detectImages: true,
+      youtubeOfficialLabels: true,
+      optInSignals: false,
+      onboardingDone: true,
+      whitelist: []
+    };
+    const noop = function () {};
+    const store = {
+      settings: SETTINGS,
+      stats: { scanned: 0, ai: 0, human: 0, unknown: 0, bots: 0, images: 0, duplicates: 0, bySite: {} },
+      authorHistory: {},
+      peerLabels: {},
+      peerSettings: { autoApply: false, shareFeedback: false },
+      feedback: { items: [] }
+    };
+    window.chrome = {
+      storage: {
+        local: {
+          get: function (keys, cb) { if (cb) cb(store); },
+          set: function (values, cb) { if (cb) cb(); },
+          remove: function (keys, cb) { if (cb) cb(); }
+        },
+        onChanged: { addListener: noop }
+      },
+      runtime: {
+        sendMessage: function (message, cb) {
+          if (!cb) return;
+          if (message && message.type === "CAMPAIGN_TOUCH") { cb({ ok: true, campaign: null }); return; }
+          cb({ ok: true });
+        },
+        openOptionsPage: noop,
+        getURL: function (p) { return p; }
+      },
+      tabs: { create: noop, query: function (q, cb) { if (cb) cb([]); } }
+    };
+  </script>
+
+  <script src="../src/shared/lexicon.js"></script>
+  <script src="../src/shared/model.js"></script>
+  <script src="../src/shared/utils.js"></script>
+  <script src="../src/shared/i18n.js"></script>
+  <script src="../src/shared/features.js"></script>
+  <script src="../src/shared/detector.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/shared/ui.js"></script>
+  <script src="../src/content/adapters.js"></script>
+  <script>
+    globalThis.AISlopAdapters.detectSite = function () { return { key: "google", name: "Google Search" }; };
+  </script>
+  <script src="../src/content/content.js"></script>
+  <script>
+    (function () {
+      let tries = 0;
+      const timer = setInterval(function () {
+        tries++;
+        const ai = document.getElementById("g-ai");
+        const human = document.getElementById("g-human");
+        const aiLabel = ai.getAttribute("data-aislop-label");
+        const humanLabel = human.getAttribute("data-aislop-label");
+        const badges = document.querySelectorAll(".aislop-badge-host").length;
+        if ((aiLabel && humanLabel) || tries > 60) {
+          clearInterval(timer);
+          const pass = aiLabel === "ai" && humanLabel === "human" && badges === 2;
+          document.body.setAttribute("data-status", pass ? "PASS" : "FAIL");
+          document.body.setAttribute("data-ai", String(aiLabel));
+          document.body.setAttribute("data-human", String(humanLabel));
+          document.body.setAttribute("data-badges", String(badges));
+          document.getElementById("status").textContent = pass ? "PASS" : "FAIL: ai=" + aiLabel + " human=" + humanLabel + " badges=" + badges;
+        }
+      }, 100);
+    })();
+  </script>
+</body>
+</html>

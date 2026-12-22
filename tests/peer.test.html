@@ -4,6 +4,7 @@
 <body>
   <div id="status">running</div>
   <div id="rows"></div>
+  <script src="../src/shared/utils.js"></script>
   <script src="../src/shared/crypto.js"></script>
   <script>
     (async function () {
@@ -46,6 +47,17 @@
         const payload2 = { fingerprint: "def456", site: "x", label: "human", score: 12, ts: Date.now(), author: "@test" };
         const signature2 = await C.signPayload(identity, payload2);
         check("second signature", await C.verifyPayload(identity.publicKeyJwk, payload2, signature2));
+
+        const U = globalThis.AISlopUtils;
+        const now = Date.now();
+        const agree = U.peerConsensus({ votes: [{ peerId: "a", label: "ai", ts: now }, { peerId: "b", label: "ai", ts: now }] }, now);
+        check("peer consensus agrees", agree.label === "ai" && !agree.conflict && agree.votes === 2, JSON.stringify(agree));
+        const conflict = U.peerConsensus({ votes: [{ peerId: "a", label: "ai", ts: now }, { peerId: "b", label: "human", ts: now }] }, now);
+        check("peer consensus detects conflict", conflict.conflict === true, JSON.stringify(conflict));
+        const expired = U.peerConsensus({ votes: [{ peerId: "a", label: "ai", ts: now - 400 * 86400000 }] }, now);
+        check("expired peer vote is ignored", expired.votes === 0 && expired.label === "", JSON.stringify(expired));
+        const weight = U.peerVoteWeight({ ts: now - 90 * 86400000 }, now);
+        check("peer vote weight decays with age", weight < 1 && weight >= 0.25, String(weight));
       } catch (err) {
         check("no exception", false, String(err && err.stack || err));
       }

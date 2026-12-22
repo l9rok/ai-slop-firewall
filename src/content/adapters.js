@@ -501,10 +501,15 @@
     };
     const link = firstMatch(el, ['a[href*="/watch?v="]']);
     const idMatch = link ? String(link.href || "").match(/[?&]v=([\w-]+)/) : null;
-    const id = idMatch ? "yt-" + idMatch[1] : isComment ? "ytc-" + U.hashText(text) : "yt-" + U.hashText(title + text);
+    let videoId = idMatch ? idMatch[1] : "";
+    if (!videoId && isWatch) {
+      try { videoId = new URLSearchParams(location.search).get("v") || ""; } catch (_) {}
+    }
+    const id = videoId ? "yt-" + videoId : isComment ? "ytc-" + U.hashText(text) : "yt-" + U.hashText(title + text);
     return {
       platform: PLATFORMS.youtube,
       id: id,
+      videoId: videoId,
       text: text,
       analysisText: isComment ? "" : [description, transcript].filter(Boolean).join("\n"),
       author: author,
