@@ -444,6 +444,7 @@
       "ytd-video-renderer",
       "ytd-grid-video-renderer",
       "ytd-compact-video-renderer",
+      "yt-lockup-view-model",
       "ytd-watch-metadata"
     ];
     // YouTube comments are intentionally not scanned: only the video itself
@@ -454,7 +455,12 @@
         items.push(el);
       });
     });
-    return dedupe(items);
+    // Modern cards wrap yt-lockup-view-model inside ytd-rich-item-renderer.
+    // Keep the innermost card so one video never gets two badges.
+    const innermost = items.filter(function (el) {
+      return !items.some(function (other) { return other !== el && el.contains(other); });
+    });
+    return dedupe(innermost);
   }
 
   function youtubePageChannelName() {
@@ -466,22 +472,47 @@
     return String(document.title || "").replace(/\s*-\s*YouTube\s*$/i, "").trim();
   }
 
+  function youtubePublished(el) {
+    const legacy = txt(el, ["#published-time-text", ".published-time-text", "#metadata-line"]);
+    if (legacy) return legacy;
+    const spans = el.querySelectorAll("yt-content-metadata-view-model span, yt-lockup-metadata-view-model span");
+    for (let i = spans.length - 1; i >= 0; i--) {
+      const value = (spans[i].innerText || spans[i].textContent || "").trim();
+      if (value && U.parseAgeDays(value) != null) return value;
+    }
+    return "";
+  }
+
   function youtubeExtract(el) {
     const tag = (el.tagName || "").toLowerCase();
     const isComment = tag === "ytd-comment-thread-renderer" || tag === "ytd-comment-view-model" || !!el.querySelector("#content-text");
     const isWatch = tag === "ytd-watch-metadata";
-    const title = isComment ? "" : txt(el, ["#video-title", "a#video-title", "h1 yt-formatted-string", "h1"]);
+    const title = isComment ? "" : txt(el, ["#video-title", "a#video-title", "h3", "h1 yt-formatted-string", "h1"]);
     const description = isComment ? "" : txt(el, ["#description-text", "#description", "#description-inline-expander", ".metadata-snippet-text"]);
     const commentText = isComment ? txt(el, ["#content-text", "yt-attributed-string#content-text"]) : "";
     let author = isComment
       ? txt(el, ["#author-text", "a#author-text", "#header-author a"])
-      : txt(el, ["#channel-name a", "#channel-name", "ytd-channel-name a"]);
+      : txt(el, [
+          "#channel-name a",
+          "#channel-name",
+          "ytd-channel-name a",
+          "yt-content-metadata-view-model .ytContentMetadataViewModelMetadataRow:first-of-type .ytContentMetadataViewModelMetadataText",
+          "yt-content-metadata-view-model .ytContentMetadataViewModelMetadataText"
+        ]);
     // Channel-page video cards often omit the channel name; use the page header.
     if (!isComment && !author) author = youtubePageChannelName();
-    const published = txt(el, ["#published-time-text", ".published-time-text", "#metadata-line"]);
+    const published = youtubePublished(el);
     // Published time is video/comment age; it is not the channel's join date.
     const postAgeDays = U.parseAgeDays(published);
-    const avatarEl = firstMatch(el, ["#author-thumbnail img", "#avatar img", "#owner #avatar img", "ytd-channel-name + a img"]);
+    const avatarEl = firstMatch(el, [
+      "#author-thumbnail img",
+      "#avatar img",
+      "#owner #avatar img",
+      "ytd-channel-name + a img",
+      "yt-decorated-avatar-view-model img",
+      "yt-avatar-shape img",
+      "yt-lockup-metadata-view-model img"
+    ]);
     const avatarSrc = avatarEl ? (avatarEl.currentSrc || avatarEl.src || "") : "";
     const text = (isComment ? commentText : [title, description, published].filter(Boolean).join("\n")).trim();
     const disclosureText = (el.innerText || "").slice(0, 4000);
@@ -518,7 +549,7 @@
         handle: author,
         name: author,
         postAgeDays: postAgeDays,
-        verified: !!el.querySelector("#channel-name #verified-badge, ytd-badge-supported-renderer"),
+        verified: !!el.querySelector("#channel-name #verified-badge, ytd-badge-supported-renderer, yt-content-metadata-view-model .ytContentMetadataViewModelIcon[aria-label='Подтверждено'], yt-content-metadata-view-model .ytContentMetadataViewModelIcon[aria-label='Verified']"),
         defaultAvatar: false,
         hasAvatar: !!avatarSrc,
         avatarSrc: avatarSrc,

@@ -74,6 +74,32 @@
       document.title = originalTitle;
       check("channel-page card falls back to page channel name", channelCardData && channelCardData.author === "Test Channel", channelCardData && channelCardData.author);
 
+      const modernWrap = document.createElement("ytd-rich-item-renderer");
+      modernWrap.style.cssText = "display:block;width:320px;height:180px;";
+      const modern = document.createElement("yt-lockup-view-model");
+      modern.style.cssText = "display:block;width:320px;height:160px;";
+      const modernLink = document.createElement("a");
+      modernLink.href = "/watch?v=modern12345";
+      const modernTitle = document.createElement("h3");
+      modernTitle.textContent = "Modern lockup video";
+      modernLink.appendChild(modernTitle);
+      modern.appendChild(modernLink);
+      const modernMeta = document.createElement("yt-content-metadata-view-model");
+      modernMeta.innerHTML = '<div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">Channel Modern</span></div>' +
+        '<div class="ytContentMetadataViewModelMetadataRow ytContentMetadataViewModelMetadataRowWrap">' +
+        '<span class="ytContentMetadataViewModelMetadataText">74 тыс.</span>' +
+        '<span class="ytContentMetadataViewModelMetadataText">2 нед. назад</span></div>';
+      modern.appendChild(modernMeta);
+      modernWrap.appendChild(modern);
+      fixtures.appendChild(modernWrap);
+      const modernItems = A.getItems("youtube", document);
+      const modernData = A.extract("youtube", modern);
+      check("modern yt-lockup-view-model is queued", modernItems.indexOf(modern) !== -1 && modernItems.indexOf(modernWrap) === -1, "items=" + modernItems.length);
+      check("modern lockup title", modernData && modernData.text.indexOf("Modern lockup video") !== -1, modernData && modernData.text);
+      check("modern lockup author", modernData && modernData.author === "Channel Modern", modernData && modernData.author);
+      check("modern lockup published time", modernData && modernData.authorMeta && modernData.authorMeta.postAgeDays > 0, modernData && modernData.authorMeta && modernData.authorMeta.postAgeDays);
+      check("modern lockup video id", modernData && modernData.videoId === "modern12345", modernData && modernData.videoId);
+
       const passed = results.filter(Boolean).length;
       const status = document.getElementById("status");
       status.textContent = "PASS " + passed + " / " + results.length;

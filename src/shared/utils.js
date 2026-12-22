@@ -298,15 +298,15 @@
     }
 
     // Relative age: "3d", "2 hours ago", "5 минут назад", "1y"
-    const rel = s.match(/(\d+)\s*(second|sec|minute|min|hour|hr|day|week|month|year|s|m|h|d|w|y|сек|мин|час|дн|день|недел|мес|год|лет|г)/i);
+    const rel = s.match(/(\d+)\s*(second|sec|minute|min|hour|hr|day|week|month|year|s|m|h|d|w|y|сек|мин|час|ч|дн|день|недел|нед|мес|год|лет|г)/i);
     if (rel) {
       const n = Number(rel[1]);
       const unit = rel[2].toLowerCase();
       if (/^(second|sec|s|сек)/.test(unit)) return n / 86400;
       if (/^(minute|min|m|мин)/.test(unit)) return n / 1440;
-      if (/^(hour|hr|h|час)/.test(unit)) return n / 24;
+      if (/^(hour|hr|h|час|ч)/.test(unit)) return n / 24;
       if (/^(day|d|дн|день)/.test(unit)) return n;
-      if (/^(week|w|недел)/.test(unit)) return n * 7;
+      if (/^(week|w|недел|нед)/.test(unit)) return n * 7;
       if (/^(month|мес)/.test(unit)) return n * 30;
       if (/^(year|y|год|лет|г)/.test(unit)) return n * 365;
     }

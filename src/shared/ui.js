@@ -829,20 +829,35 @@
     }
   }
 
-  function youtubeInlineTarget(anchor) {
+  function youtubeTimeElement(anchor) {
     if (!anchor) return null;
     const line = anchor.querySelector("#metadata-line");
     if (line) {
       const spans = line.querySelectorAll(".inline-metadata-item");
-      if (spans.length) return { mode: "after", node: spans[spans.length - 1] };
+      if (spans.length) return spans[spans.length - 1];
       const published = line.querySelector("#published-time-text, .published-time-text");
-      if (published) return { mode: "after", node: published };
-      return { mode: "append", node: line };
+      if (published) return published;
     }
-    const published = anchor.querySelector("#published-time-text, .published-time-text");
-    if (published) return { mode: "after", node: published };
+    const legacy = anchor.querySelector("#published-time-text, .published-time-text");
+    if (legacy) return legacy;
+    const modern = anchor.querySelectorAll("yt-content-metadata-view-model span, yt-lockup-metadata-view-model span");
+    for (let i = modern.length - 1; i >= 0; i--) {
+      const value = (modern[i].innerText || modern[i].textContent || "").trim();
+      if (value && U.parseAgeDays(value) != null) return modern[i];
+    }
+    return null;
+  }
+
+  function youtubeInlineTarget(anchor) {
+    if (!anchor) return null;
+    const time = youtubeTimeElement(anchor);
+    if (time) return { mode: "after", node: time };
+    const line = anchor.querySelector("#metadata-line");
+    if (line) return { mode: "append", node: line };
     const info = anchor.querySelector("#info-strings");
     if (info) return { mode: "append", node: info };
+    const row = anchor.querySelector("yt-content-metadata-view-model .ytContentMetadataViewModelMetadataRowWrap");
+    if (row) return { mode: "append", node: row };
     return null;
   }
 

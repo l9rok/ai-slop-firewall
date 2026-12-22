@@ -393,7 +393,7 @@
       return {
         exportedAt: new Date().toISOString(),
         app: "AI-Slop Firewall",
-        version: "0.4.11",
+        version: "0.4.12",
         settings: data.settings || {},
         stats: data.stats || {},
         feedback: data.feedback || { items: [] },
